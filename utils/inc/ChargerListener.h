@@ -30,12 +30,15 @@
 #define _CHARGER_LISTENER_H_
 
 #include <sys/epoll.h>
+
 #ifdef ANDROID
 #include <bits/epoll_event.h>
+#include <functional>
+#include <thread>
+#include <mutex>
 #else
 #include <fcntl.h>
 #include <cstring>
-#include <functional>
 #endif
 
 #define MAX_EVENTS 3
