@@ -35,6 +35,9 @@
 #include "ResourceManager.h"
 #include "SpeakerProtectionwsa88xx.h"
 #include "SpeakerProtection.h"
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+#include "OplusSpeakerProtection.h"
+#endif
 #include "Device.h"
 #include "kvh2xml.h"
 
@@ -55,6 +58,9 @@ std::shared_ptr<Device> Speaker::getInstance(struct pal_device *device,
         if (!obj) {
             if (ResourceManager::IsSpeakerProtectionEnabled()) {
                 std::shared_ptr<Device> sp;
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+                sp = std::make_shared<OplusSpeakerProtection>(device, Rm);
+#else
                 switch (Rm->getWsaUsed()) {
                     case WSA883X:
                         sp = std::make_shared<SpeakerProtectionwsa883x>(device, Rm);
@@ -73,6 +79,7 @@ std::shared_ptr<Device> Speaker::getInstance(struct pal_device *device,
                         sp = std::make_shared<SpeakerProtectionwsa884x>(device, Rm);
                         break;
                 }
+#endif
                 obj = sp;
             } else {
                 std::shared_ptr<Device> sp(new Speaker(device, Rm));

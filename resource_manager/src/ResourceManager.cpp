@@ -66,6 +66,10 @@
 
 #include "PerfLock.h"
 
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+#include "OplusSpeakerConfig.h"
+#endif
+
 #ifndef FEATURE_IPQ_OPENWRT
 #include <cutils/str_parms.h>
 #endif
@@ -7224,6 +7228,9 @@ int ResourceManager::setConfigParams(struct str_parms *parms)
 
     ret = setHapticsPriorityParam(parms, value, len);
     ret = setHapticsDrivenParam(parms, value, len);
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+    OplusSpeakerConfig::get().setConfigParams(parms, value, len);
+#endif
 
     /* Not checking return value as this is optional */
     setLpiLoggingParams(parms, value, len);
@@ -10081,6 +10088,14 @@ void ResourceManager::startTag(void *userdata, const XML_Char *tag_name,
         return;
     } else if(strcmp(tag_name, "param") == 0) {
         processConfigParams(attr);
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+    } else if (strcmp(tag_name, "bat_to_dblvl_map") == 0) {
+        OplusSpeakerConfig::get().addBatteryGainLevel((const char **)attr);
+        return;
+    } else if (strcmp(tag_name, "vdd_to_gain_map") == 0) {
+        OplusSpeakerConfig::get().addVddGain((const char **)attr);
+        return;
+#endif
     } else if (strcmp(tag_name, "codec") == 0) {
 #ifndef BLUETOOTH_FEATURES_DISABLED
         processBTCodecInfo(attr, XML_GetSpecifiedAttributeCount(data->parser));
