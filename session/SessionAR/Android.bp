@@ -14,6 +14,9 @@ cc_library_shared {
     cflags: ["-Wno-ignored-attributes"] + select(soong_config_variable("qtiaudio", "feature_ar_memlogger"), {
         "true": [],
         default: ["-DPAL_MEMLOG_UNSUPPORTED"],
+    }) + select(soong_config_variable("qtiaudio", "pal_oplus_speaker_protection"), {
+        true: ["-DPAL_OPLUS_SPEAKER_PROTECTION"],
+        default: [],
     }),
 
     cppflags: ["-fexceptions"],

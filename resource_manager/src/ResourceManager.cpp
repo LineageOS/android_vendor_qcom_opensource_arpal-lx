@@ -66,6 +66,10 @@
 
 #include "PerfLock.h"
 
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+#include "OplusSpeakerConfig.h"
+#endif
+
 #ifndef FEATURE_IPQ_OPENWRT
 #include <cutils/str_parms.h>
 #endif
@@ -2808,6 +2812,13 @@ int ResourceManager::registerStream(Stream *s)
         activeStreamMap[type] = {s};
     }
     mActiveStreams.push_back(s);
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+    {
+        pal_stream_direction_t dir = PAL_AUDIO_OUTPUT;
+        s->getStreamDirection(&dir);
+        OplusSpeakerConfig::get().updateStreamCount(type, dir, 1);
+    }
+#endif
 
     mActiveStreamMutex.unlock();
     if (ret)
@@ -2840,6 +2851,13 @@ int ResourceManager::deregisterStream(Stream *s)
             it->second.erase(iter);
             if (it->second.empty())
                 activeStreamMap.erase(it);
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+            {
+                pal_stream_direction_t dir = PAL_AUDIO_OUTPUT;
+                s->getStreamDirection(&dir);
+                OplusSpeakerConfig::get().updateStreamCount(type, dir, -1);
+            }
+#endif
         } else {
             PAL_ERR(LOG_TAG, "Could not find stream to deregister, type %d", type);
             ret = -ENOENT;
@@ -6691,6 +6709,13 @@ bool ResourceManager::updateDeviceConfig(std::shared_ptr<Device> *inDev,
     if (sharedBEStreamDev.size() > 0) {
         /* check to see if attrs changed, inDevAttr will be updated if switch is needed */
         bool switchStreams = compareSharedBEStreamDevAttr(sharedBEStreamDev, inDevAttr, true/* enable device */);
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+        if (!switchStreams && inDevAttr->id == PAL_DEVICE_OUT_SPEAKER &&
+            IsSpeakerProtectionEnabled() && OplusSpeakerConfig::get().needSceneUpdate()) {
+            PAL_INFO(LOG_TAG, "Switching the speaker streams to update the scene");
+            switchStreams = true;
+        }
+#endif
         for (const auto &elem : sharedBEStreamDev) {
             if (switchStreams && isDeviceReady(inDevAttr->id)) {
                 streamDevDisconnect.push_back(elem);
@@ -7224,6 +7249,9 @@ int ResourceManager::setConfigParams(struct str_parms *parms)
 
     ret = setHapticsPriorityParam(parms, value, len);
     ret = setHapticsDrivenParam(parms, value, len);
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+    OplusSpeakerConfig::get().setConfigParams(parms, value, len);
+#endif
 
     /* Not checking return value as this is optional */
     setLpiLoggingParams(parms, value, len);
@@ -8411,6 +8439,13 @@ int ResourceManager::setParameter(uint32_t param_id, void *param_payload,
             }
         }
         break;
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+        case PAL_PARAM_ID_OPLUS_AUDIO_MODE:
+        case PAL_PARAM_ID_OPLUS_VOICE_RX:
+            status = OplusSpeakerConfig::get().setParameter(param_id, param_payload,
+                                                            payload_size);
+            break;
+#endif
         case PAL_PARAM_ID_WNR_MODE:
         {
             pal_param_payload *payload = (pal_param_payload *) param_payload;
@@ -10081,6 +10116,14 @@ void ResourceManager::startTag(void *userdata, const XML_Char *tag_name,
         return;
     } else if(strcmp(tag_name, "param") == 0) {
         processConfigParams(attr);
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+    } else if (strcmp(tag_name, "bat_to_dblvl_map") == 0) {
+        OplusSpeakerConfig::get().addBatteryGainLevel((const char **)attr);
+        return;
+    } else if (strcmp(tag_name, "vdd_to_gain_map") == 0) {
+        OplusSpeakerConfig::get().addVddGain((const char **)attr);
+        return;
+#endif
     } else if (strcmp(tag_name, "codec") == 0) {
 #ifndef BLUETOOTH_FEATURES_DISABLED
         processBTCodecInfo(attr, XML_GetSpecifiedAttributeCount(data->parser));
@@ -10578,6 +10621,13 @@ void ResourceManager::restoreDevice(std::shared_ptr<Device> dev)
     if (sharedBEStreamDev.size() > 0) {
         /* check to see if curDevAttr changed, curDevAttr will be updated if switch is needed */
         bool switchStreams = compareSharedBEStreamDevAttr(sharedBEStreamDev, &curDevAttr, false/* disable device */);
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+        if (!switchStreams && curDevAttr.id == PAL_DEVICE_OUT_SPEAKER &&
+            IsSpeakerProtectionEnabled() && OplusSpeakerConfig::get().needSceneUpdate()) {
+            PAL_INFO(LOG_TAG, "Restoring the speaker streams to update the scene");
+            switchStreams = true;
+        }
+#endif
         if (switchStreams && isDeviceReady(curDevAttr.id)) {
             /*device switch every stream to new dev attr*/
             for (const auto &elem : sharedBEStreamDev) {
