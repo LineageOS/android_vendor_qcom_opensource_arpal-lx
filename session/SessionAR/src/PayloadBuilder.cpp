@@ -69,6 +69,10 @@
 #include "PalCommon.h"
 #include "gsl_intf.h"
 #include <cutils/properties.h>
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+#include "OplusSpeakerConfig.h"
+#define OPLUS_SPEAKER_SCENE 0xEF000000
+#endif
 
 #if defined(FEATURE_IPQ_OPENWRT) || defined(LINUX_ENABLED)
 #define USECASE_XML_FILE "/etc/usecaseKvManager.xml"
@@ -3831,6 +3835,11 @@ int PayloadBuilder::populateCalKeyVector(Stream *s, std::vector <std::pair<int,i
                     PAL_DBG(LOG_TAG, "Mono channel speaker");
                     ckv.push_back(std::make_pair(SPK_PRO_DEV_MAP, RIGHT_MONO));
                 }
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+                // The tuning is selected by speaker scene.
+                ckv.push_back(std::make_pair(OPLUS_SPEAKER_SCENE,
+                                             OplusSpeakerConfig::get().selectSpeakerScene()));
+#endif
                 break;
             }
         }
