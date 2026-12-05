@@ -66,6 +66,13 @@
 #define SPKR_TOP_WSA_DEV_NUM "SpkrTop WSA Get DevNum"
 #define SPKR_BOTTOM_WSA_DEV_NUM "SpkrBottom WSA Get DevNum"
 
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+#define TFA_CALIBRATION_CTL "TFA Calibration"
+#define TFA_MODULE_SPEAKERBOOST 0x81
+#define TFA_SB_PARAM_SET_RE25C 0x05
+#define TFA_NUM_CHANNELS 2
+#endif
+
 #define TZ_TEMP_MIN_THRESHOLD    (-30)
 #define TZ_TEMP_MAX_THRESHOLD    (80)
 
@@ -2092,6 +2099,8 @@ SpeakerProtection::SpeakerProtection(struct pal_device *device,
     FILE *fp = NULL;
 
     spkerTempList = NULL;
+    viCustomPayload = NULL;
+    viCustomPayloadSize = 0;
 
     if (ResourceManager::spQuickCalTime > 0 &&
         ResourceManager::spQuickCalTime < MIN_SPKR_IDLE_SEC)
@@ -3246,6 +3255,7 @@ int SpeakerProtection::viTxSetupThreadLoop()
 
         flags = PCM_IN;
 
+#ifndef PAL_TFA98XX_SPEAKER_PROTECTION
         //Setting the mode of VI module
         modeConfg.num_speakers = numberOfChannels;
         switch (rm->mSpkrProtModeValue.operationMode) {
@@ -3424,6 +3434,7 @@ int SpeakerProtection::viTxSetupThreadLoop()
                 goto free_fe;
             }
         }
+#endif
 
         txPcm = pcm_open(rm->getVirtualSndCard(), pcmDevIdTx.at(0), flags, &config);
         if (!txPcm) {
@@ -3623,6 +3634,9 @@ int32_t SpeakerProtection::spkrProtProcessingMode(bool flag)
             goto exit;
         }
 
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+        updateTfaCustomPayload(miid);
+#else
         // Set the operation mode for SP module
         PAL_DBG(LOG_TAG, "Operation mode for SP %d",
                         rm->mSpkrProtModeValue.operationMode);
@@ -3660,6 +3674,7 @@ int32_t SpeakerProtection::spkrProtProcessingMode(bool flag)
         if (ResourceManager::isCpsEnabled) {
             updateCpsCustomPayload(miid);
         }
+#endif
         goto exit;
     }
     else {
@@ -3721,6 +3736,59 @@ exit:
     }
     return ret;
 }
+
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+/*
+ * The SP module runs the TFA98xx algorithm, which takes the Re25 measured
+ * by the amplifiers in Q16 ohms instead of the PAL calibration.
+ */
+void SpeakerProtection::updateTfaCustomPayload(uint32_t miid)
+{
+    PayloadBuilder builder;
+    struct param_id_tfa_dsp_cmd_t re25 = {
+        {0x00, TFA_MODULE_SPEAKERBOOST, TFA_SB_PARAM_SET_RE25C}
+    };
+    struct mixer_ctl *ctl;
+    uint8_t *payload = NULL;
+    size_t payloadSize = 0;
+    int value[TFA_NUM_CHANNELS] = {0};
+    int ret;
+
+    ctl = mixer_get_ctl_by_name(hwMixer, TFA_CALIBRATION_CTL);
+    if (!ctl) {
+        PAL_ERR(LOG_TAG, "Invalid mixer control: %s", TFA_CALIBRATION_CTL);
+        return;
+    }
+
+    for (unsigned int i = 0; i < TFA_NUM_CHANNELS && i < mixer_ctl_get_num_values(ctl); i++)
+        value[i] = mixer_ctl_get_value(ctl, i);
+
+    if (value[0] <= 0) {
+        PAL_ERR(LOG_TAG, "Speaker not calibrated");
+        return;
+    }
+
+    if (value[1] <= 0)
+        value[1] = value[0];
+
+    for (int i = 0; i < TFA_NUM_CHANNELS; i++) {
+        uint32_t re = ((int64_t)value[i] << 16) / 1000;
+
+        re25.cmd[3 + i * 3] = (re >> 16) & 0xff;
+        re25.cmd[4 + i * 3] = (re >> 8) & 0xff;
+        re25.cmd[5 + i * 3] = re & 0xff;
+    }
+
+    builder.payloadSPConfig(&payload, &payloadSize, miid, PARAM_ID_TFA_DSP_CMD, &re25);
+    if (!payloadSize)
+        return;
+
+    ret = updateCustomPayload(payload, payloadSize);
+    free(payload);
+    if (ret)
+        PAL_ERR(LOG_TAG, "updateCustomPayload Failed");
+}
+#endif
 
 void SpeakerProtection::updateSPcustomPayload()
 {
