@@ -48,6 +48,9 @@ cc_library_shared {
     }) + select(soong_config_variable("qtiaudio", "pal_nothing_ckv"), {
         true: ["-DPAL_NOTHING_CKV"],
         default: [],
+    }) + select(soong_config_variable("qtiaudio", "pal_tfa98xx_speaker_protection"), {
+        true: ["-DPAL_TFA98XX_SPEAKER_PROTECTION"],
+        default: [],
     }) + select(soong_config_variable("qtiaudio", "pal_spkr_protection_path"), {
         any @ path: ["-DPAL_SP_TEMP_PATH=\"" + path + "\""],
         default: ["-DPAL_SP_TEMP_PATH=\"/data/vendor/audio/audio.cal\""],

@@ -43,6 +43,9 @@
 #include <bt_ble.h>
 #include "sp_vi.h"
 #include "sp_rx.h"
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+#include "SpeakerProtection.h"
+#endif
 #include "fluence_ffv_common_calibration.h"
 
 #if defined(FEATURE_IPQ_OPENWRT) || defined(LINUX_ENABLED)
@@ -3723,6 +3726,25 @@ void PayloadBuilder::payloadSPConfig(uint8_t** payload, size_t* size, uint32_t m
                 }
             }
         break;
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+        case PARAM_ID_TFA_DSP_CMD :
+            {
+                payloadSize = sizeof(struct apm_module_param_data_t) +
+                                    sizeof(struct param_id_tfa_dsp_cmd_t);
+
+                padBytes = PAL_PADDING_8BYTE_ALIGN(payloadSize);
+
+                payloadInfo = (uint8_t*) calloc(1, payloadSize + padBytes);
+                if (!payloadInfo) {
+                    PAL_ERR(LOG_TAG, "payloadInfo malloc failed %s", strerror(errno));
+                    return;
+                }
+                header = (struct apm_module_param_data_t*) payloadInfo;
+                memcpy(payloadInfo + sizeof(struct apm_module_param_data_t), param,
+                        sizeof(struct param_id_tfa_dsp_cmd_t));
+            }
+        break;
+#endif
         case PARAM_ID_SP_OP_MODE :
             {
                 param_id_sp_op_mode_t *spConf;

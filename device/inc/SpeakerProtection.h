@@ -85,6 +85,14 @@ struct spDeviceInfo {
     std::thread mDeviceCalThread;
 };
 
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+#define PARAM_ID_TFA_DSP_CMD 0x1800B921
+
+struct param_id_tfa_dsp_cmd_t {
+    uint8_t cmd[9];
+};
+#endif
+
 class SpeakerProtection : public Device
 {
 protected :
@@ -162,6 +170,9 @@ public:
     static void handleSPCallback (uint64_t hdl, uint32_t event_id, void *event_data,
                                   uint32_t event_size);
     void updateCpsCustomPayload(int miid);
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+    void updateTfaCustomPayload(uint32_t miid);
+#endif
     int updateVICustomPayload(void *payload, size_t size);
     int getCpsDevNumber(std::string mixer);
     int32_t getCalibrationData(void **param);
