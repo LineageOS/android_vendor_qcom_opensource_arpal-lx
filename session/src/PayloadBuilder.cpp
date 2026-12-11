@@ -3021,6 +3021,7 @@ int PayloadBuilder::populateDevicePPCkv(Stream *s, std::vector <std::pair<int,in
     std::shared_ptr<ResourceManager> rm = ResourceManager::getInstance();
     uint32_t sampleRateKv = 0;
     std::pair<int, int> speakerMode;
+    std::pair<int, int> sampleRateBand;
 
     PAL_DBG(LOG_TAG,"Enter");
     sattr = new struct pal_stream_attributes;
@@ -3051,6 +3052,11 @@ int PayloadBuilder::populateDevicePPCkv(Stream *s, std::vector <std::pair<int,in
 
         if (rm->getSpeakerMode(dAttr.id, sattr->type, speakerMode)) {
             keyVector.push_back(speakerMode);
+        }
+
+        if (rm->getSampleRateBand(dAttr.id, sattr->type, dAttr.config.sample_rate,
+                                  sampleRateBand)) {
+            keyVector.push_back(sampleRateBand);
         }
 
         switch (sattr->type) {

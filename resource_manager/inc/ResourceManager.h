@@ -523,6 +523,12 @@ protected:
     static std::map<uint32_t, uint32_t> speakerModes;
     static bool isDefaultSpeakerModeSet;
     static uint32_t defaultSpeakerMode;
+    static uint32_t sampleRateBandKey;
+    static std::vector<pal_device_id_t> sampleRateBandDevices;
+    static std::vector<pal_stream_type_t> sampleRateBandStreams;
+    static std::map<uint32_t, uint32_t> sampleRateBands;
+    static bool isDefaultSampleRateBandSet;
+    static uint32_t defaultSampleRateBand;
     static std::vector<deviceIn> deviceInfo;
     static std::vector<tx_ecinfo> txEcInfo;
     static struct vsid_info vsidInfo;
@@ -694,6 +700,8 @@ public:
     static void updateSpkrTempCtrls(int key, std::string value);
     static bool getSpeakerMode(pal_device_id_t deviceId, pal_stream_type_t type,
                                std::pair<int, int> &ckv);
+    static bool getSampleRateBand(pal_device_id_t deviceId, pal_stream_type_t type,
+                                  uint32_t sampleRate, std::pair<int, int> &ckv);
     static std::string getSpkrTempCtrl(int channel);
     static std::vector<std::string> getDeviceTempCtrl(pal_device_id_t pal_device_id);
     static void updateBtSlimClockSrcMap(uint32_t key, uint32_t value);
@@ -841,6 +849,8 @@ public:
     static void processBTCodecInfo(const XML_Char **attr, const int attr_count);
     static void processSpeakerModes(const XML_Char **attr);
     static void processSpeakerMode(const XML_Char **attr);
+    static void processSampleRateBands(const XML_Char **attr);
+    static void processSampleRateBand(const XML_Char **attr);
     static void startTag(void *userdata __unused, const XML_Char *tag_name, const XML_Char **attr);
     static void snd_data_handler(void *userdata, const XML_Char *s, int len);
     static void processDeviceIdProp(struct xml_userdata *data, const XML_Char *tag_name);

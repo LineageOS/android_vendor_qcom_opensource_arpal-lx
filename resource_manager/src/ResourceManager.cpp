@@ -532,6 +532,12 @@ std::vector<pal_device_id_t> ResourceManager::speakerModeDevices;
 std::map<uint32_t, uint32_t> ResourceManager::speakerModes;
 bool ResourceManager::isDefaultSpeakerModeSet = false;
 uint32_t ResourceManager::defaultSpeakerMode = 0;
+uint32_t ResourceManager::sampleRateBandKey = 0;
+std::vector<pal_device_id_t> ResourceManager::sampleRateBandDevices;
+std::vector<pal_stream_type_t> ResourceManager::sampleRateBandStreams;
+std::map<uint32_t, uint32_t> ResourceManager::sampleRateBands;
+bool ResourceManager::isDefaultSampleRateBandSet = false;
+uint32_t ResourceManager::defaultSampleRateBand = 0;
 
 std::shared_ptr<group_dev_config_t> ResourceManager::activeGroupDevConfig = nullptr;
 std::shared_ptr<group_dev_config_t> ResourceManager::currentGroupDevConfig = nullptr;
@@ -10802,6 +10808,114 @@ bool ResourceManager::getSpeakerMode(pal_device_id_t deviceId, pal_stream_type_t
     return false;
 }
 
+void ResourceManager::processSampleRateBands(const XML_Char **attr)
+{
+    char *saveptr = NULL;
+    char *token = NULL;
+    bool hasDevices = false;
+    bool hasStreams = false;
+
+    sampleRateBandKey = 0;
+    sampleRateBandDevices.clear();
+    sampleRateBandStreams.clear();
+    sampleRateBands.clear();
+    isDefaultSampleRateBandSet = false;
+
+    for (int i = 0; attr[i]; i += 2) {
+        if (strcmp(attr[i], "key") == 0) {
+            sampleRateBandKey = strtoul(attr[i + 1], NULL, 0);
+        } else if (strcmp(attr[i], "devices") == 0) {
+            hasDevices = true;
+            token = strtok_r((char *)attr[i + 1], "|", &saveptr);
+            while (token != NULL) {
+                if (deviceIdLUT.find(token) != deviceIdLUT.end()) {
+                    sampleRateBandDevices.push_back(deviceIdLUT.at(token));
+                } else {
+                    PAL_ERR(LOG_TAG, "Invalid sample rate band device %s", token);
+                }
+                token = strtok_r(NULL, "|", &saveptr);
+            }
+        } else if (strcmp(attr[i], "streams") == 0) {
+            hasStreams = true;
+            token = strtok_r((char *)attr[i + 1], "|", &saveptr);
+            while (token != NULL) {
+                if (usecaseIdLUT.find(token) != usecaseIdLUT.end()) {
+                    sampleRateBandStreams.push_back(
+                            (pal_stream_type_t)usecaseIdLUT.at(token));
+                } else {
+                    PAL_ERR(LOG_TAG, "Invalid sample rate band stream %s", token);
+                }
+                token = strtok_r(NULL, "|", &saveptr);
+            }
+        }
+    }
+
+    if ((hasDevices && sampleRateBandDevices.empty()) ||
+            (hasStreams && sampleRateBandStreams.empty())) {
+        PAL_ERR(LOG_TAG, "No valid sample rate band devices or streams, disabling");
+        sampleRateBandKey = 0;
+    }
+}
+
+void ResourceManager::processSampleRateBand(const XML_Char **attr)
+{
+    bool hasRate = false;
+    uint32_t rate = 0;
+    uint32_t value = 0;
+
+    for (int i = 0; attr[i]; i += 2) {
+        if (strcmp(attr[i], "rate") == 0) {
+            rate = strtoul(attr[i + 1], NULL, 0);
+            hasRate = true;
+        } else if (strcmp(attr[i], "value") == 0) {
+            value = strtoul(attr[i + 1], NULL, 0);
+        }
+    }
+
+    if (!hasRate) {
+        defaultSampleRateBand = value;
+        isDefaultSampleRateBandSet = true;
+        return;
+    }
+
+    sampleRateBands[rate] = value;
+}
+
+bool ResourceManager::getSampleRateBand(pal_device_id_t deviceId, pal_stream_type_t type,
+                                        uint32_t sampleRate, std::pair<int, int> &ckv)
+{
+    std::map<uint32_t, uint32_t>::iterator iter;
+
+    if (sampleRateBandKey == 0) {
+        return false;
+    }
+
+    if (!sampleRateBandDevices.empty() &&
+            std::find(sampleRateBandDevices.begin(), sampleRateBandDevices.end(), deviceId) ==
+            sampleRateBandDevices.end()) {
+        return false;
+    }
+
+    if (!sampleRateBandStreams.empty() &&
+            std::find(sampleRateBandStreams.begin(), sampleRateBandStreams.end(), type) ==
+            sampleRateBandStreams.end()) {
+        return false;
+    }
+
+    iter = sampleRateBands.find(sampleRate);
+    if (iter != sampleRateBands.end()) {
+        ckv = std::make_pair(sampleRateBandKey, iter->second);
+        return true;
+    }
+
+    if (isDefaultSampleRateBandSet) {
+        ckv = std::make_pair(sampleRateBandKey, defaultSampleRateBand);
+        return true;
+    }
+
+    return false;
+}
+
 std::string ResourceManager::getSpkrTempCtrl(int channel)
 {
     std::map<int, std::string>::iterator iter;
@@ -11668,6 +11782,12 @@ void ResourceManager::startTag(void *userdata, const XML_Char *tag_name,
         return;
     } else if (strcmp(tag_name, "speaker_mode") == 0) {
         processSpeakerMode(attr);
+        return;
+    } else if (strcmp(tag_name, "sample_rate_bands") == 0) {
+        processSampleRateBands(attr);
+        return;
+    } else if (strcmp(tag_name, "sample_rate_band") == 0) {
+        processSampleRateBand(attr);
         return;
     } else if (strcmp(tag_name, "config_gapless") == 0) {
         setGaplessMode(attr);
