@@ -1124,7 +1124,7 @@ void HapticsDevProtection::HapticsDevCalibrationThread()
 }
 
 HapticsDevProtection::HapticsDevProtection(struct pal_device *device,
-                        std::shared_ptr<ResourceManager> Rm):HapticsDev(device, Rm), deviceMutex(), pcmDevIdsRx()
+                        std::shared_ptr<ResourceManager> Rm):HapticsDev(device, Rm), pcmDevIdsRx(), deviceMutex()
 {
     int status = 0;
     struct pal_device_info devinfo = {};
