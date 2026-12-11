@@ -52,6 +52,14 @@
 #endif
 
 #define USECASE_ARRAX_XML_FILE "/vendor/etc/usecaseKvManager_arrax.xml"
+
+#ifdef PAL_NOTHING_CKV
+#define NT_DEVICE_MODE 0x00010000
+#define NT_DEVICE_MODE_MEDIA 0
+#define NT_DEVICE_MODE_VOICE 2
+#define NT_VOIP_SAMPLE_RATE 0x00020000
+#endif
+
 #define PARAM_ID_CHMIXER_COEFF 0x0800101F
 #define CUSTOM_STEREO_NUM_OUT_CH 0x0002
 #define CUSTOM_STEREO_NUM_IN_CH 0x0002
@@ -3047,6 +3055,44 @@ int PayloadBuilder::populateDevicePPCkv(Stream *s, std::vector <std::pair<int,in
             PAL_ERR(LOG_TAG,"getAssociatedDevices Failed \n");
             goto exit;
         }
+
+#ifdef PAL_NOTHING_CKV
+        if (dAttr.id == PAL_DEVICE_OUT_SPEAKER || dAttr.id == PAL_DEVICE_IN_SPEAKER_MIC) {
+            int mode = NT_DEVICE_MODE_MEDIA;
+
+            switch (sattr->type) {
+                case PAL_STREAM_VOIP:
+                case PAL_STREAM_VOIP_RX:
+                case PAL_STREAM_VOIP_TX:
+                case PAL_STREAM_VOICE_CALL:
+                    mode = NT_DEVICE_MODE_VOICE;
+                    break;
+                default:
+                    break;
+            }
+            keyVector.push_back(std::make_pair(NT_DEVICE_MODE, mode));
+        }
+
+        if (sattr->type == PAL_STREAM_VOIP_RX || sattr->type == PAL_STREAM_VOIP_TX) {
+            int band;
+
+            switch (dAttr.config.sample_rate) {
+                case SAMPLINGRATE_8K:
+                    band = 0;
+                    break;
+                case SAMPLINGRATE_16K:
+                    band = 1;
+                    break;
+                case SAMPLINGRATE_32K:
+                    band = 2;
+                    break;
+                default:
+                    band = 3;
+                    break;
+            }
+            keyVector.push_back(std::make_pair(NT_VOIP_SAMPLE_RATE, band));
+        }
+#endif
 
         switch (sattr->type) {
             case PAL_STREAM_VOICE_UI:
