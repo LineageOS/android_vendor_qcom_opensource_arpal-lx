@@ -35,8 +35,8 @@
 #else
 #include <fcntl.h>
 #include <cstring>
-#include <functional>
 #endif
+#include <functional>
 
 #define MAX_EVENTS 3
 
