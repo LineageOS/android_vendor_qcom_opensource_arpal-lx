@@ -95,6 +95,10 @@
 #include "OplusSpeakerProtection.h"
 #define OPLUS_SPEAKER_SCENE 0xEF000000
 #endif
+#ifdef PAL_AWINIC_SPEAKER_PROTECTION
+#include "AwinicSpeakerProtection.h"
+#define AWINIC_SPEAKER_MODE 0xE8000000
+#endif
 #define CUSTOM_STEREO_NUM_IN_CH 0x0002
 #define Q14_GAIN_ZERO_POINT_FIVE 0x2000
 #define CUSTOM_STEREO_CMD_PARAM_SIZE 24
@@ -3664,6 +3668,11 @@ int PayloadBuilder::populateCalKeyVector(Stream *s, std::vector <std::pair<int,i
                 // The tuning is selected by speaker scene.
                 ckv.push_back(std::make_pair(OPLUS_SPEAKER_SCENE,
                                              OplusSpeakerProtection::getSpeakerScene(s)));
+#endif
+#ifdef PAL_AWINIC_SPEAKER_PROTECTION
+                // The tuning is selected by speaker mode.
+                ckv.push_back(std::make_pair(AWINIC_SPEAKER_MODE,
+                                             AwinicSpeakerProtection::getSpeakerMode(s)));
 #endif
                 break;
             }
