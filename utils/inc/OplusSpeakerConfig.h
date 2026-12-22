@@ -72,6 +72,7 @@ public:
     bool ringtoneCkvSupport = false;
     bool dynamicSceneUpdate = false;
     bool swapChannelSupport = false;
+    bool voiceIsolationSupport = false;
     int rotationCmdCount = 0;
     std::map<int, std::vector<uint8_t>> rotationCmds;
     bool lowBatteryGainSupport = false;

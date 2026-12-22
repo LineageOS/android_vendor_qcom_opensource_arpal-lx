@@ -72,6 +72,8 @@
 #ifdef PAL_OPLUS_SPEAKER_PROTECTION
 #include "OplusSpeakerConfig.h"
 #define OPLUS_SPEAKER_SCENE 0xEF000000
+#define OPLUS_VOIP_SAMPLE_RATE 0xEF000001
+#define OPLUS_VOICE_ISOLATION 0xEF000007
 #endif
 
 #if defined(FEATURE_IPQ_OPENWRT) || defined(LINUX_ENABLED)
@@ -3573,6 +3575,41 @@ exit:
     return status;
 }
 
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+static void populateOplusDevicePPCkv(const struct pal_stream_attributes *sattr,
+                                     pal_device_id_t deviceId,
+                                     std::vector<std::pair<int, int>> &keyVector)
+{
+    static const uint32_t kVoipSampleRates[] = {8000, 16000, 32000, 48000};
+
+    switch (sattr->type) {
+        case PAL_STREAM_LOW_LATENCY:
+        case PAL_STREAM_DEEP_BUFFER:
+        case PAL_STREAM_COMPRESSED:
+        case PAL_STREAM_PCM_OFFLOAD:
+        case PAL_STREAM_SPATIAL_AUDIO:
+            if (deviceId == PAL_DEVICE_OUT_HANDSET)
+                keyVector.push_back(std::make_pair(OPLUS_SPEAKER_SCENE, 0));
+            break;
+        case PAL_STREAM_VOIP_RX:
+        case PAL_STREAM_VOIP_TX:
+            for (uint32_t rate : kVoipSampleRates) {
+                if (sattr->out_media_config.sample_rate == rate ||
+                    sattr->in_media_config.sample_rate == rate) {
+                    keyVector.push_back(std::make_pair(OPLUS_VOIP_SAMPLE_RATE, rate));
+                    break;
+                }
+            }
+            if (sattr->type == PAL_STREAM_VOIP_RX &&
+                OplusSpeakerConfig::get().voiceIsolationSupport)
+                keyVector.push_back(std::make_pair(OPLUS_VOICE_ISOLATION, 0));
+            break;
+        default:
+            break;
+    }
+}
+#endif
+
 int PayloadBuilder::populateDevicePPCkv(Stream *s, std::vector <std::pair<int,int>> &keyVector)
 {
     int status = 0;
@@ -3619,6 +3656,9 @@ int PayloadBuilder::populateDevicePPCkv(Stream *s, std::vector <std::pair<int,in
         tempDevAttr.id = dAttr.id;
         tempDev = Device::getInstance(&tempDevAttr, rm);
 
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+        populateOplusDevicePPCkv(sattr, dAttr.id, keyVector);
+#endif
         switch (sattr->type) {
             case PAL_STREAM_VOICE_UI:
             case PAL_STREAM_ASR:
