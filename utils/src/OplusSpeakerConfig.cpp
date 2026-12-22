@@ -26,6 +26,7 @@
 #define KEY_SPEAKER_CKV_EXTN "speaker_ckv_extn"
 #define KEY_SPEAKER_DYN_UPD_CKV "speaker_dyn_upd_ckv"
 #define KEY_SPEAKER_SWAP_CHANNEL "speaker_swap_channel_support"
+#define KEY_VOICE_ISOLATION "voice_isolation_enable"
 #define KEY_LOW_BATTERY_GAIN "lowbattery_speaker_profile_support"
 #define KEY_SIPA_ALGO_VERSION "sipa_algo_version"
 #define KEY_SIPA_CAL_CH_NUMBER "sipa_cal_ch_number"
@@ -111,6 +112,11 @@ void OplusSpeakerConfig::setConfigParams(struct str_parms *parms, char *value, i
     if (str_parms_get_str(parms, KEY_SPEAKER_SWAP_CHANNEL, value, len) >= 0) {
         swapChannelSupport = !strcmp(value, "true");
         str_parms_del(parms, KEY_SPEAKER_SWAP_CHANNEL);
+    }
+
+    if (str_parms_get_str(parms, KEY_VOICE_ISOLATION, value, len) >= 0) {
+        voiceIsolationSupport = !strcmp(value, "true");
+        str_parms_del(parms, KEY_VOICE_ISOLATION);
     }
 
     if (str_parms_get_str(parms, KEY_LOW_BATTERY_GAIN, value, len) >= 0) {
