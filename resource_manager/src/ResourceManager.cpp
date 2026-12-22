@@ -68,6 +68,9 @@
 #ifdef PAL_OPLUS_SPEAKER_PROTECTION
 #include "OplusSpeakerProtection.h"
 #endif
+#ifdef PAL_AWINIC_SPEAKER_PROTECTION
+#include "AwinicSpeakerProtection.h"
+#endif
 #include "USBAudio.h"
 #include "HeadsetMic.h"
 #include "HandsetMic.h"
@@ -13698,6 +13701,11 @@ void ResourceManager::startTag(void *userdata, const XML_Char *tag_name,
         return;
     } else if (strcmp(tag_name, "vdd_to_gain_map") == 0) {
         OplusSpeakerProtection::addVddGain((const char **)attr);
+        return;
+#endif
+#ifdef PAL_AWINIC_SPEAKER_PROTECTION
+    } else if (strcmp(tag_name, "awinic_speaker_mode") == 0) {
+        AwinicSpeakerProtection::setSpeakerModes((const char **)attr);
         return;
 #endif
     } else if (strcmp(tag_name, "codec") == 0) {
