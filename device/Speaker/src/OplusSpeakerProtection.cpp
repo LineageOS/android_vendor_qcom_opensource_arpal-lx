@@ -222,20 +222,30 @@ void OplusSpeakerProtection::updateRxConfig()
     }
     mRxMiid = miid;
 
-    ret = mAmp->buildCalibrationParam(miid, param);
-    if (ret) {
-        PAL_ERR(LOG_TAG, "No calibration sent, status %d", ret);
-        return;
-    }
-
     if (customPayload)
         free(customPayload);
     customPayload = nullptr;
     customPayloadSize = 0;
 
-    ret = updateCustomPayload(param.data(), param.size());
+    ret = mAmp->buildCalibrationParam(miid, param);
+    if (!ret)
+        ret = updateCustomPayload(param.data(), param.size());
     if (ret)
-        PAL_ERR(LOG_TAG, "Failed to send the calibration, status %d", ret);
+        PAL_ERR(LOG_TAG, "No calibration sent, status %d", ret);
+
+    if (OplusSpeakerConfig::get().swapChannelSupport && !buildRotationParam(param) &&
+        updateCustomPayload(param.data(), param.size()))
+        PAL_ERR(LOG_TAG, "Failed to send the rotation");
+}
+
+int OplusSpeakerProtection::buildRotationParam(std::vector<uint8_t> &param)
+{
+    const OplusSpeakerConfig &cfg = OplusSpeakerConfig::get();
+    const std::vector<uint8_t> *cmds = cfg.getRotationCmds();
+
+    if (!cmds)
+        return -ENODATA;
+    return mAmp->buildRotationParam(mRxMiid, cfg.rotationCmdCount, *cmds, param);
 }
 
 // Returns whether the gain changed.
@@ -280,10 +290,18 @@ void OplusSpeakerProtection::sendLiveParam(std::vector<uint8_t> &param)
     if (param.empty() || mActivePcmId < 0)
         return;
 
+    const auto interval = std::chrono::microseconds(mAmp ? mAmp->paramIntervalUs() : 0);
+    const auto elapsed = std::chrono::steady_clock::now() - mLastParamTime;
+    if (elapsed < interval)
+        std::this_thread::sleep_for(interval - elapsed);
+
     int ret = SessionAlsaUtils::setMixerParameter(mVirtMixer, mActivePcmId, param.data(),
                                                   param.size());
-    if (ret)
+    if (ret) {
         PAL_ERR(LOG_TAG, "Failed to send %zu bytes, status %d", param.size(), ret);
+        return;
+    }
+    mLastParamTime = std::chrono::steady_clock::now();
 }
 
 void OplusSpeakerProtection::monitorThread()
@@ -807,6 +825,14 @@ int32_t OplusSpeakerProtection::setParameter(uint32_t param_id, void *param)
             mSceneUpdatePending = true;
         }
         mSceneCv.notify_all();
+    } else if (param_id == PAL_PARAM_ID_OPLUS_SCREEN_ROTATION) {
+        std::vector<uint8_t> param;
+        std::lock_guard<std::mutex> lock(mDeviceMutex);
+
+        if (deviceStartStopCount > 0 && mAmp && mRxMiid && !buildRotationParam(param)) {
+            PAL_INFO(LOG_TAG, "Updating the speaker rotation");
+            sendLiveParam(param);
+        }
     }
     return 0;
 }

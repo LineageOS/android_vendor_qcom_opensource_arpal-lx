@@ -25,6 +25,7 @@
 #define KEY_SPEAKER_RINGTONE_CKV "speaker_ringtone_ckv"
 #define KEY_SPEAKER_CKV_EXTN "speaker_ckv_extn"
 #define KEY_SPEAKER_DYN_UPD_CKV "speaker_dyn_upd_ckv"
+#define KEY_SPEAKER_SWAP_CHANNEL "speaker_swap_channel_support"
 #define KEY_LOW_BATTERY_GAIN "lowbattery_speaker_profile_support"
 #define KEY_SIPA_ALGO_VERSION "sipa_algo_version"
 #define KEY_SIPA_CAL_CH_NUMBER "sipa_cal_ch_number"
@@ -107,6 +108,11 @@ void OplusSpeakerConfig::setConfigParams(struct str_parms *parms, char *value, i
         str_parms_del(parms, KEY_SPEAKER_DYN_UPD_CKV);
     }
 
+    if (str_parms_get_str(parms, KEY_SPEAKER_SWAP_CHANNEL, value, len) >= 0) {
+        swapChannelSupport = !strcmp(value, "true");
+        str_parms_del(parms, KEY_SPEAKER_SWAP_CHANNEL);
+    }
+
     if (str_parms_get_str(parms, KEY_LOW_BATTERY_GAIN, value, len) >= 0) {
         lowBatteryGainSupport = !strncmp(value, "true", sizeof("true"));
         str_parms_del(parms, KEY_LOW_BATTERY_GAIN);
@@ -182,6 +188,33 @@ void OplusSpeakerConfig::addVddGain(const char **attr)
     vddGains[threshold] = gain;
 }
 
+void OplusSpeakerConfig::addRotationCmds(const char **attr)
+{
+    std::vector<uint8_t> cmds;
+    int foldState = 0, rotation = -1;
+
+    for (int i = 0; attr[i] && attr[i + 1]; i += 2) {
+        if (!strcmp(attr[i], "fold_state")) {
+            foldState = atoi(attr[i + 1]);
+        } else if (!strcmp(attr[i], "rotation")) {
+            rotation = atoi(attr[i + 1]);
+        } else if (!strcmp(attr[i], "cmds")) {
+            std::stringstream ss(attr[i + 1]);
+            std::string cmd;
+
+            while (std::getline(ss, cmd, ','))
+                cmds.push_back(static_cast<uint8_t>(strtoul(cmd.c_str(), nullptr, 16)));
+        }
+    }
+
+    if (rotation < 0) {
+        PAL_ERR(LOG_TAG, "Invalid rotation_cmd_map entry");
+        return;
+    }
+    if (foldState == 0)
+        rotationCmds[rotation] = cmds;
+}
+
 int OplusSpeakerConfig::setParameter(uint32_t paramId, void *payload, size_t size,
                                      bool &updateSpeaker)
 {
@@ -199,6 +232,13 @@ int OplusSpeakerConfig::setParameter(uint32_t paramId, void *payload, size_t siz
                 return -EINVAL;
             auto *voiceRx = static_cast<pal_param_oplus_voice_rx_t *>(payload);
             updateSpeaker = setVoiceRx(voiceRx->effect, voiceRx->enable) && needSceneUpdate();
+            return 0;
+        }
+        case PAL_PARAM_ID_OPLUS_SCREEN_ROTATION: {
+            if (!payload || size != sizeof(pal_param_oplus_screen_rotation_t))
+                return -EINVAL;
+            const int rotation = static_cast<pal_param_oplus_screen_rotation_t *>(payload)->rotation;
+            updateSpeaker = mRotation.exchange(rotation) != rotation && swapChannelSupport;
             return 0;
         }
         default:
@@ -373,4 +413,12 @@ void OplusSpeakerConfig::endSceneUpdate(bool applied)
     if (!applied && mSceneOverridden)
         mSpeakerScene = mOverriddenScene;
     mSceneOverridden = false;
+}
+
+const std::vector<uint8_t> *OplusSpeakerConfig::getRotationCmds() const
+{
+    auto it = rotationCmds.find(mRotation);
+    if (rotationCmdCount <= 0 || it == rotationCmds.end())
+        return nullptr;
+    return &it->second;
 }
