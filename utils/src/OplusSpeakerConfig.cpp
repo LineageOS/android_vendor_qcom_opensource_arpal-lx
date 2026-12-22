@@ -7,6 +7,7 @@
 
 #include "OplusSpeakerConfig.h"
 
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <sstream>
@@ -15,11 +16,12 @@
 #include <cutils/str_parms.h>
 
 #include "PalCommon.h"
-#include "Stream.h"
 
 #define KEY_SPEAKER_ID "oplus_speaker_id"
 #define KEY_SPEAKER_TYPE "oplus_speaker_type"
 #define KEY_SPEAKER_VOIP_CKV "speaker_voip_ckv"
+#define KEY_SPEAKER_RINGTONE_CKV "speaker_ringtone_ckv"
+#define KEY_SPEAKER_CKV_EXTN "speaker_ckv_extn"
 #define KEY_LOW_BATTERY_GAIN "lowbattery_speaker_profile_support"
 #define KEY_SIPA_ALGO_VERSION "sipa_algo_version"
 #define KEY_SIPA_CAL_CH_NUMBER "sipa_cal_ch_number"
@@ -27,10 +29,25 @@
 
 #define SIPA_NEW_ALGO_VERSION 3.5
 
+#define SPEAKER_CKV_EXTN_RINGTONE (1 << 0)
+#define SPEAKER_CKV_EXTN_VOIP (1 << 1)
+
 // Values of the speaker scene calibration key.
+#define SPEAKER_SCENE_NONE -1
 #define SPEAKER_SCENE_DEFAULT 0
 #define SPEAKER_SCENE_VOICE 3
+#define SPEAKER_SCENE_RINGTONE 4
 #define SPEAKER_SCENE_VOIP 5
+
+#define AUDIO_MODE_UNKNOWN -1
+#define AUDIO_MODE_RINGTONE 1
+#define AUDIO_MODE_IN_CALL 2
+#define AUDIO_MODE_IN_COMMUNICATION 3
+
+static bool isEnabled(const char *value)
+{
+    return !strcmp(value, "true") || !strcmp(value, "yes");
+}
 
 OplusSpeakerConfig &OplusSpeakerConfig::get()
 {
@@ -58,8 +75,22 @@ void OplusSpeakerConfig::setConfigParams(struct str_parms *parms, char *value, i
     }
 
     if (str_parms_get_str(parms, KEY_SPEAKER_VOIP_CKV, value, len) >= 0) {
-        voipCkvSupport = !strncmp(value, "true", sizeof("true"));
+        voipCkvSupport = isEnabled(value);
         str_parms_del(parms, KEY_SPEAKER_VOIP_CKV);
+    }
+
+    if (str_parms_get_str(parms, KEY_SPEAKER_RINGTONE_CKV, value, len) >= 0) {
+        ringtoneCkvSupport = isEnabled(value);
+        str_parms_del(parms, KEY_SPEAKER_RINGTONE_CKV);
+    }
+
+    if (str_parms_get_str(parms, KEY_SPEAKER_CKV_EXTN, value, len) >= 0) {
+        const int extn = atoi(value);
+        if (extn & SPEAKER_CKV_EXTN_RINGTONE)
+            ringtoneCkvSupport = true;
+        if (extn & SPEAKER_CKV_EXTN_VOIP)
+            voipCkvSupport = true;
+        str_parms_del(parms, KEY_SPEAKER_CKV_EXTN);
     }
 
     if (str_parms_get_str(parms, KEY_LOW_BATTERY_GAIN, value, len) >= 0) {
@@ -137,19 +168,115 @@ void OplusSpeakerConfig::addVddGain(const char **attr)
     vddGains[threshold] = gain;
 }
 
-int OplusSpeakerConfig::getSpeakerScene(Stream *stream) const
+int OplusSpeakerConfig::setParameter(uint32_t paramId, void *payload, size_t size)
 {
-    struct pal_stream_attributes sAttr = {};
-
-    if (!stream || stream->getStreamAttributes(&sAttr))
-        return SPEAKER_SCENE_DEFAULT;
-
-    switch (sAttr.type) {
-        case PAL_STREAM_VOICE_CALL:
-            return SPEAKER_SCENE_VOICE;
-        case PAL_STREAM_VOIP_RX:
-            return voipCkvSupport ? SPEAKER_SCENE_VOIP : SPEAKER_SCENE_VOICE;
+    switch (paramId) {
+        case PAL_PARAM_ID_OPLUS_AUDIO_MODE: {
+            if (!payload || size != sizeof(pal_param_oplus_audio_mode_t))
+                return -EINVAL;
+            mAudioMode = static_cast<pal_param_oplus_audio_mode_t *>(payload)->mode;
+            PAL_INFO(LOG_TAG, "Audio mode %d", mAudioMode.load());
+            return 0;
+        }
+        case PAL_PARAM_ID_OPLUS_VOICE_RX: {
+            if (!payload || size != sizeof(pal_param_oplus_voice_rx_t))
+                return -EINVAL;
+            auto *voiceRx = static_cast<pal_param_oplus_voice_rx_t *>(payload);
+            setVoiceRx(voiceRx->effect, voiceRx->enable);
+            return 0;
+        }
         default:
-            return SPEAKER_SCENE_DEFAULT;
+            return -EINVAL;
     }
+}
+
+void OplusSpeakerConfig::setVoiceRx(pal_audio_effect_t effect, bool enable)
+{
+    switch (effect) {
+        case PAL_AUDIO_EFFECT_EC:
+        case PAL_AUDIO_EFFECT_ECNS:
+            mVoiceRx = enable;
+            break;
+        case PAL_AUDIO_EFFECT_NS:
+            if (enable)
+                mVoiceRx = false;
+            break;
+        default:
+            break;
+    }
+    PAL_INFO(LOG_TAG, "Effect %d enable %d, voice rx %d", effect, enable, mVoiceRx.load());
+}
+
+void OplusSpeakerConfig::updateStreamCount(pal_stream_type_t type, pal_stream_direction_t dir,
+                                           int delta)
+{
+    if (type == PAL_STREAM_VOICE_CALL)
+        mVoiceCallStreams += delta;
+    else if (type == PAL_STREAM_VOIP_RX)
+        mVoipRxStreams += delta;
+    else if (type == PAL_STREAM_DEEP_BUFFER && dir == PAL_AUDIO_OUTPUT)
+        mDeepBufferStreams += delta;
+}
+
+void OplusSpeakerConfig::setSpeakerInUse(bool inUse)
+{
+    mSpeakerInUse = inUse;
+    if (!inUse)
+        mSpeakerScene = SPEAKER_SCENE_NONE;
+}
+
+static bool isCallScene(int scene)
+{
+    return scene == SPEAKER_SCENE_VOICE || scene == SPEAKER_SCENE_VOIP;
+}
+
+int OplusSpeakerConfig::getSpeakerScene() const
+{
+    const int mode = mAudioMode;
+    const int current = mSpeakerScene;
+
+    if (mode == AUDIO_MODE_UNKNOWN) {
+        if (mVoiceCallStreams > 0)
+            return SPEAKER_SCENE_VOICE;
+        if (mVoipRxStreams > 0)
+            return voipCkvSupport ? SPEAKER_SCENE_VOIP : SPEAKER_SCENE_VOICE;
+        return SPEAKER_SCENE_DEFAULT;
+    }
+
+    if (mode == AUDIO_MODE_IN_CALL) {
+        if (current == SPEAKER_SCENE_RINGTONE && mVoiceCallStreams == 0)
+            return current;
+        return SPEAKER_SCENE_VOICE;
+    }
+
+    if (mVoiceRx || (mode == AUDIO_MODE_IN_COMMUNICATION && mVoipRxStreams > 0))
+        return voipCkvSupport ? SPEAKER_SCENE_VOIP : SPEAKER_SCENE_VOICE;
+
+    if (ringtoneCkvSupport && mode == AUDIO_MODE_RINGTONE) {
+        if (mSpeakerInUse && current != SPEAKER_SCENE_NONE)
+            return current;
+        return mDeepBufferStreams > 0 ? SPEAKER_SCENE_DEFAULT : SPEAKER_SCENE_RINGTONE;
+    }
+
+    if (mode == AUDIO_MODE_IN_COMMUNICATION && mSpeakerInUse && isCallScene(current))
+        return current;
+    return SPEAKER_SCENE_DEFAULT;
+}
+
+int OplusSpeakerConfig::selectSpeakerScene()
+{
+    const int scene = getSpeakerScene();
+
+    if (!mSpeakerInUse)
+        mSpeakerScene = scene;
+    else if (scene != mSpeakerScene)
+        PAL_INFO(LOG_TAG, "Speaker is started, scene %d won't replace %d", scene,
+                 mSpeakerScene.load());
+    return scene;
+}
+
+bool OplusSpeakerConfig::needSceneUpdate() const
+{
+    const int current = mSpeakerScene;
+    return mSpeakerInUse && current != SPEAKER_SCENE_NONE && getSpeakerScene() != current;
 }

@@ -588,6 +588,7 @@ int32_t OplusSpeakerProtection::start()
     else if (smartPa)
         sendRxInfoToDriver();
 
+    OplusSpeakerConfig::get().setSpeakerInUse(deviceStartStopCount > 0);
     const bool inUse = smartPa && deviceStartStopCount > 0;
     mDeviceMutex.unlock();
 
@@ -611,6 +612,7 @@ int32_t OplusSpeakerProtection::stop()
             sendRxInfoToDriver();
     }
 
+    OplusSpeakerConfig::get().setSpeakerInUse(deviceStartStopCount > 0);
     const bool inUse = isSmartPa() && deviceStartStopCount > 0;
     mDeviceMutex.unlock();
 

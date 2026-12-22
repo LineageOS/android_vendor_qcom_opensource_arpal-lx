@@ -3838,7 +3838,7 @@ int PayloadBuilder::populateCalKeyVector(Stream *s, std::vector <std::pair<int,i
 #ifdef PAL_OPLUS_SPEAKER_PROTECTION
                 // The tuning is selected by speaker scene.
                 ckv.push_back(std::make_pair(OPLUS_SPEAKER_SCENE,
-                                             OplusSpeakerConfig::get().getSpeakerScene(s)));
+                                             OplusSpeakerConfig::get().selectSpeakerScene()));
 #endif
                 break;
             }
