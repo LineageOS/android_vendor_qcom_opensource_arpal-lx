@@ -9,6 +9,7 @@
 #include "Device.h"
 #include "OplusSpeakerConfig.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
@@ -52,6 +53,16 @@ public:
         (void)param;
         return -ENODATA;
     }
+    virtual int buildRotationParam(uint32_t miid, int cmdCount, const std::vector<uint8_t> &cmds,
+                                   std::vector<uint8_t> &param)
+    {
+        (void)miid;
+        (void)cmdCount;
+        (void)cmds;
+        (void)param;
+        return -ENODATA;
+    }
+    virtual int paramIntervalUs() const { return 0; }
     virtual int sceneUpdateMuteMs() const { return 0; }
     virtual int buildMuteParam(uint32_t miid, bool mute, std::vector<uint8_t> &param)
     {
@@ -92,6 +103,7 @@ private:
     static int getBatteryGainLevel();
     static int getBatteryVoltage();
     bool updateGain();
+    int buildRotationParam(std::vector<uint8_t> &param);
     void sendLiveParam(std::vector<uint8_t> &param);
     void monitorThread();
     void sceneThread();
@@ -117,6 +129,7 @@ private:
     uint32_t mRxMiid;
     int mPcmIdCtrlVal;
     int mActivePcmId;
+    std::chrono::steady_clock::time_point mLastParamTime;
     uint32_t mMiidCtrlVal;
     int mGainLevel;
     int mVddThreshold;

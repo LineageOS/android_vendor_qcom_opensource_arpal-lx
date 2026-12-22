@@ -17,6 +17,9 @@ public:
     void setGain(bool enabled, int level) override;
     int buildCalibrationParam(uint32_t miid, std::vector<uint8_t> &param) override;
     int buildGainParam(uint32_t miid, std::vector<uint8_t> &param) override;
+    int buildRotationParam(uint32_t miid, int cmdCount, const std::vector<uint8_t> &cmds,
+                           std::vector<uint8_t> &param) override;
+    int paramIntervalUs() const override { return 4000; }
     int sceneUpdateMuteMs() const override { return 31; }
     int buildMuteParam(uint32_t miid, bool mute, std::vector<uint8_t> &param) override;
 

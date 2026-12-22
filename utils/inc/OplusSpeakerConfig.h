@@ -53,6 +53,7 @@ public:
     void addBatteryGainLevel(const char **attr);
     // <pa_vdd_gain_mapping> entries.
     void addVddGain(const char **attr);
+    void addRotationCmds(const char **attr);
     int setParameter(uint32_t paramId, void *payload, size_t size, bool &updateSpeaker);
     void updateStreamCount(pal_stream_type_t type, pal_stream_direction_t dir, int delta);
     void setSpeakerInUse(bool inUse);
@@ -61,6 +62,7 @@ public:
     bool waitSceneSettle();
     void beginSceneUpdate();
     void endSceneUpdate(bool applied);
+    const std::vector<uint8_t> *getRotationCmds() const;
 
     // Stock defaults to a TFA98xx smart PA.
     int speakerId = SPEAKER_ID_TFA98XX;
@@ -69,6 +71,9 @@ public:
     bool voipCkvSupport = false;
     bool ringtoneCkvSupport = false;
     bool dynamicSceneUpdate = false;
+    bool swapChannelSupport = false;
+    int rotationCmdCount = 0;
+    std::map<int, std::vector<uint8_t>> rotationCmds;
     bool lowBatteryGainSupport = false;
     std::vector<std::pair<int, int>> batteryGainLevels;
     std::map<int, OplusVddGain> vddGains;
@@ -94,6 +99,7 @@ private:
     std::atomic<int> mDeepBufferStreams{0};
     std::atomic<bool> mSpeakerInUse{false};
     std::atomic<int> mSpeakerScene{-1};
+    std::atomic<int> mRotation{0};
     std::mutex mSceneLock;
     bool mSceneUpdating = false;
     bool mSceneOverridden = false;

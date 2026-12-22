@@ -849,6 +849,7 @@ typedef enum {
     PAL_PARAM_NMT_GET_PAYLOAD_SIZE = 105,
     PAL_PARAM_ID_OPLUS_AUDIO_MODE = 0x1000,
     PAL_PARAM_ID_OPLUS_VOICE_RX = 0x1001,
+    PAL_PARAM_ID_OPLUS_SCREEN_ROTATION = 0x1002,
 } pal_param_id_type_t;
 
 /** HDMI/DP */
@@ -1055,6 +1056,13 @@ typedef struct pal_param_oplus_voice_rx {
     pal_audio_effect_t effect;
     bool enable;
 } pal_param_oplus_voice_rx_t;
+
+/* Payload For ID: PAL_PARAM_ID_OPLUS_SCREEN_ROTATION
+ * Description   : Screen rotation in degrees
+ */
+typedef struct pal_param_oplus_screen_rotation {
+    int32_t rotation;
+} pal_param_oplus_screen_rotation_t;
 
 /* Payload For ID: PAL_PARAM_ID_UHQA_FLAG
  * Description   : use to enable/disable USB high quality audio from userend
