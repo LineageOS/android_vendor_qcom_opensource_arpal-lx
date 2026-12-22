@@ -80,6 +80,7 @@ enum AllKeyIds{
     TAG_KEY_ULTRASOUND_GAIN     = 0xE7000000,   /**< @h2xmle_name{UltrasoundGain} */
     PROXY_RX_TYPE               = 0xE7010000,   /**< @h2xmle_name{ProxyRxType} */
     MMA_MODEL_TYPE              = 0xE7030000,   /**< @h2xmle_name{MMA_MODEL_TYPE} */
+    TRANSLATION_RX_GAIN_VALUES  = 0xE7050000,   /**< @h2xmle_name{TranslationRxGain} */
 };
 
 
@@ -846,6 +847,18 @@ enum Key_Values_UltrasoundGain {
 };
 
 /**
+    @h2xmlk_key         {TRANSLATION_RX_GAIN_VALUES}
+    @h2xmlk_description {TranslationRxGain}
+*/
+enum Key_Values_TranslationRxGain {
+    GAIN_HANDSET    = 0xE7050001,   /**< @h2xmle_name {Handset_Gain} @h2xmle_description {Set Gain Value for Handset for Call Translation RX MFC}*/
+    GAIN_SPEAKER    = 0xE7050002,   /**< @h2xmle_name {Speaker_Gain} @h2xmle_description {Set Gain Value for Speaker for Call Translation RX MFC}*/
+    GAIN_HEADPHONE  = 0xE7050003,   /**< @h2xmle_name {Headphone_Gain} @h2xmle_description {Set Gain Value for Headphone for Call Translation RX MFC}*/
+    GAIN_USB        = 0xE7050004,   /**< @h2xmle_name {USB_Gain} @h2xmle_description {Set Gain Value for USB for Call Translation RX MFC}*/
+    GAIN_BT         = 0xE7050005,   /**< @h2xmle_name {BT_Gain} @h2xmle_description {Set Gain Value for BT for Call Translation RX MFC}*/
+};
+
+/**
     @h2xmlk_key         {PROXY_RX_TYPE}
     @h2xmlk_description {Key for proxy record type}
     @range              {0xE7010001..0xE701FFFF}
@@ -1007,6 +1020,7 @@ enum Tag_Definitions {
     MODULE_SA_HDT                   = 0xC0000066, /**< @h2xmle_name {"module_sa_hdt"} @h2xmle_description {Tag to be used to identify the MIID of spatializer headtracking module} */
     MODULE_SPATIAL_AUDIO            = 0xC0000067, /**< @h2xmle_name {"module_spatial_audio"} @h2xmle_description {Tag to be used to identify the MIID of spatializer module} */
     TAG_VOICE_NS_RX_CONFIG          = 0xC000006C, /**< @h2xmle_name {"module_voice_ns_rx_config"} @h2xmle_description {Tag to be used to set dynamic transition mode on FNN_NS module} */
+    TAG_TRANSLATION_RX_GAIN         = 0xC0000068, /**< @h2xmle_name {"translation_rx_gain"} @h2xmle_description {Use this tag to control translation rx volume based on the device.} */
 };
 typedef enum Tag_Definitions Tag_Definitions;
 
@@ -1324,6 +1338,14 @@ enum Tag_Keys_TAG_MFC_SIDETONE {
 */
 enum Tag_Keys_TAG_ULTRASOUND_GAIN {
     tk1_ultrasound_gain = TAG_KEY_ULTRASOUND_GAIN,
+};
+
+/**
+    @h2xmlk_modTagEnum {"translation_rx_gain", TAG_TRANSLATION_RX_GAIN}
+    @h2xmlk_description {Use this tag to control translation rx gain based on the device.}
+*/
+enum Tag_Keys_TAG_TRANSLATION_RX_GAIN {
+    tk1_translation_rx_gain = TRANSLATION_RX_GAIN_VALUES,
 };
 
 
