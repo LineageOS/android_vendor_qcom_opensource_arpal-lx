@@ -38,7 +38,7 @@
 #define BATTERY_FULL_CAPACITY 100
 #define BATTERY_VOLTAGE_NODE "/sys/class/power_supply/battery/voltage_now"
 // Stock uses this value when the voltage can't be read.
-#define BATTERY_DEFAULT_VOLTAGE 23200
+#define BATTERY_DEFAULT_VOLTAGE 3300000
 
 #define MONITOR_INTERVAL std::chrono::milliseconds(5000)
 
@@ -104,7 +104,7 @@ int OplusSpeakerProtection::getBatteryVoltage()
             voltage = atoi(buf);
         ::close(fd);
     }
-    return voltage;
+    return voltage > 0 ? voltage : BATTERY_DEFAULT_VOLTAGE;
 }
 
 // The map is ordered by decreasing battery capacity, the gain level is the one
