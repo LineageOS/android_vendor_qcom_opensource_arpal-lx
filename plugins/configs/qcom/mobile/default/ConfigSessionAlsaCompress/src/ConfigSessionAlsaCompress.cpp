@@ -33,7 +33,6 @@
 
 #define LOG_TAG "PAL: libsession_compress_config"
 
-#include <log/log.h>
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

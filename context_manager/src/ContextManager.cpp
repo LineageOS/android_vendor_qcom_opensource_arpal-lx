@@ -1075,12 +1075,12 @@ int32_t Usecase::GetModuleIIDs(std::vector<int32_t> tags,
 
     PAL_VERBOSE(LOG_TAG, "Enter usecase:0x%x", this->usecase_id);
     rc = pal_stream_get_custom_param(this->pal_stream,
-                                    PAL_CUSTOM_PARAM_AR_TAG_MODULE_INFO,
+                                    const_cast<char *>(PAL_CUSTOM_PARAM_AR_TAG_MODULE_INFO),
                                     data, &tag_module_size);
     if (rc == ENODATA) {
         tag_module_info.resize(tag_module_size);
         rc = pal_stream_get_custom_param(this->pal_stream,
-                                        PAL_CUSTOM_PARAM_AR_TAG_MODULE_INFO,
+                                        const_cast<char *>(PAL_CUSTOM_PARAM_AR_TAG_MODULE_INFO),
                                         data,
                                         &tag_module_size);
 
@@ -1165,7 +1165,7 @@ int32_t Usecase::GetAckDataOnSuccessfullStart(uint32_t *size, void *data)
     *size = (no_of_miid * sizeof(uint32_t));
 
 exit:
-    PAL_DBG(LOG_TAG, "Exit %d, number of MIID %d", rc, no_of_miid);
+    PAL_DBG(LOG_TAG, "Exit %d, number of MIID %zu", rc, no_of_miid);
     return rc;
 }
 
