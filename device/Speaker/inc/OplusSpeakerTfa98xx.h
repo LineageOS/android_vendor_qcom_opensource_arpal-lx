@@ -17,6 +17,8 @@ public:
     void setGain(bool enabled, int level) override;
     int buildCalibrationParam(uint32_t miid, std::vector<uint8_t> &param) override;
     int buildGainParam(uint32_t miid, std::vector<uint8_t> &param) override;
+    int sceneUpdateMuteMs() const override { return 31; }
+    int buildMuteParam(uint32_t miid, bool mute, std::vector<uint8_t> &param) override;
 
 private:
     struct Calibration {
@@ -30,6 +32,7 @@ private:
 
     void initCalibrationInfo(struct mixer *hwMixer);
     void readF0(struct mixer *hwMixer, bool fromMixer);
+    int buildGainParam(uint32_t miid, uint8_t gain, std::vector<uint8_t> &param);
 
     bool mInitialized = false;
     uint32_t mSpeakerCount = 0;

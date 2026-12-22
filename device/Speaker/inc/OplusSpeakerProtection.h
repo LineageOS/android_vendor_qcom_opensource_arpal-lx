@@ -19,6 +19,8 @@
 struct mixer;
 struct pcm;
 
+class SessionAR;
+
 /*
  * Amplifier specific part of the oplus speaker protection.
  *
@@ -50,6 +52,14 @@ public:
         (void)param;
         return -ENODATA;
     }
+    virtual int sceneUpdateMuteMs() const { return 0; }
+    virtual int buildMuteParam(uint32_t miid, bool mute, std::vector<uint8_t> &param)
+    {
+        (void)miid;
+        (void)mute;
+        (void)param;
+        return -ENODATA;
+    }
     // Periodic amplifier monitoring, fills the params to send to a running speaker.
     virtual int monitor(struct mixer *hwMixer, uint32_t miid, std::vector<uint8_t> &param)
     {
@@ -75,6 +85,7 @@ public:
 
     int32_t start() override;
     int32_t stop() override;
+    int32_t setParameter(uint32_t param_id, void *param) override;
 
 private:
     int createAmp();
@@ -83,6 +94,11 @@ private:
     bool updateGain();
     void sendLiveParam(std::vector<uint8_t> &param);
     void monitorThread();
+    void sceneThread();
+    void updateScene();
+    void applyScene();
+    int setMuteTag(SessionAR *session, const std::string &backEndName, bool mute);
+    void setMute(SessionAR *session, bool mute);
     void updateRxConfig();
     void sendRxInfoToDriver();
     int openViPath();
@@ -108,6 +124,11 @@ private:
     std::mutex mMonitorMutex;
     std::condition_variable mMonitorCv;
     std::thread mMonitorThread;
+    bool mSceneUpdatePending;
+    bool mSceneExit;
+    std::mutex mSceneMutex;
+    std::condition_variable mSceneCv;
+    std::thread mSceneThread;
     std::vector<int> mPcmDevIdTx;
     std::string mViBackEndName;
     std::string mViSndDevice;
