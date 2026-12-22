@@ -196,6 +196,11 @@ void OplusSpeakerProtection::updateRxConfig()
     uint32_t miid = 0;
     int ret;
 
+    if (customPayload)
+        free(customPayload);
+    customPayload = nullptr;
+    customPayloadSize = 0;
+
     if (!mAmp && createAmp())
         return;
 
@@ -221,11 +226,6 @@ void OplusSpeakerProtection::updateRxConfig()
         return;
     }
     mRxMiid = miid;
-
-    if (customPayload)
-        free(customPayload);
-    customPayload = nullptr;
-    customPayloadSize = 0;
 
     ret = mAmp->buildCalibrationParam(miid, param);
     if (!ret)
