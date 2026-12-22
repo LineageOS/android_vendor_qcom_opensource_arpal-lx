@@ -82,6 +82,9 @@ cc_library_shared {
     }) + select(soong_config_variable("ANDROID", "target_board_platform"), {
         "canoe": ["-DSOC_PERIPHERAL_PROT"],
         default: [],
+    }) + select(soong_config_variable("qtiaudio", "pal_oplus_record_listener"), {
+        true: ["-DPAL_OPLUS_RECORD_LISTENER"],
+        default: [],
     }),
 
     cppflags: [
@@ -111,6 +114,9 @@ cc_library_shared {
         "utils/src/VoiceUIPlatformInfo.cpp",
     ] + select(soong_config_variable("qtiaudio", "feature_ar_memlogger"), {
         "true": ["utils/src/MemLogBuilder.cpp"],
+        default: [],
+    }) + select(soong_config_variable("qtiaudio", "pal_oplus_record_listener"), {
+        true: ["utils/src/OplusRecordListener.cpp"],
         default: [],
     }),
 
@@ -147,6 +153,11 @@ cc_library_shared {
 
     whole_static_libs: ["libplugin_manager"],
 
+    static_libs: select(soong_config_variable("qtiaudio", "pal_oplus_record_listener"), {
+        true: ["//hardware/oplus:vendor.oplus.hardware.charger-V1-ndk"],
+        default: [],
+    }),
+
     shared_libs: [
         "libagmclient",
         "libar-gsl",
@@ -165,6 +176,9 @@ cc_library_shared {
         default: [],
     }) + select(soong_config_variable("ANDROID", "target_board_platform"), {
         "canoe": ["libPeripheralStateUtils"],
+        default: [],
+    }) + select(soong_config_variable("qtiaudio", "pal_oplus_record_listener"), {
+        true: ["libbinder_ndk"],
         default: [],
     }),
 }
