@@ -7980,6 +7980,10 @@ int ResourceManager::setParameter(uint32_t param_id, void *param_payload,
                                    (pal_param_device_rotation_t*) param_payload;
 
             PAL_INFO(LOG_TAG, "Device Rotation :%d", param_device_rot->rotation_type);
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+            if (OplusSpeakerConfig::get().swapChannelSupport)
+                break;
+#endif
             if (payload_size == sizeof(pal_param_device_rotation_t)) {
                 mResourceManagerMutex.unlock();
                 mActiveStreamMutex.lock();
@@ -8442,6 +8446,7 @@ int ResourceManager::setParameter(uint32_t param_id, void *param_payload,
 #ifdef PAL_OPLUS_SPEAKER_PROTECTION
         case PAL_PARAM_ID_OPLUS_AUDIO_MODE:
         case PAL_PARAM_ID_OPLUS_VOICE_RX:
+        case PAL_PARAM_ID_OPLUS_SCREEN_ROTATION:
         {
             bool updateSpeaker = false;
 
@@ -10137,6 +10142,9 @@ void ResourceManager::startTag(void *userdata, const XML_Char *tag_name,
     } else if (strcmp(tag_name, "vdd_to_gain_map") == 0) {
         OplusSpeakerConfig::get().addVddGain((const char **)attr);
         return;
+    } else if (strcmp(tag_name, "rotation_cmd_map") == 0) {
+        OplusSpeakerConfig::get().addRotationCmds((const char **)attr);
+        return;
 #endif
     } else if (strcmp(tag_name, "codec") == 0) {
 #ifndef BLUETOOTH_FEATURES_DISABLED
@@ -10281,6 +10289,13 @@ void ResourceManager::endTag(void *userdata, const XML_Char *tag_name)
         data->is_parsing_max_sessions = false;
         return;
     }
+
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+    if (!strcmp(tag_name, "cmd_count")) {
+        data->data_buf[data->offs] = '\0';
+        OplusSpeakerConfig::get().rotationCmdCount = atoi(data->data_buf);
+    }
+#endif
 
     process_config_voice(data,tag_name);
     process_device_info(data,tag_name);

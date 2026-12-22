@@ -364,3 +364,27 @@ int OplusSpeakerTfa98xx::buildGainParam(uint32_t miid, uint8_t gain, std::vector
     }
     return 0;
 }
+
+int OplusSpeakerTfa98xx::buildRotationParam(uint32_t miid, int cmdCount,
+                                            const std::vector<uint8_t> &cmds,
+                                            std::vector<uint8_t> &param)
+{
+    if (cmdCount <= 0 || cmds.size() < static_cast<size_t>(cmdCount))
+        return -ENODATA;
+
+    std::vector<uint8_t> cmd = {0x00, 0x80, 0x3e};
+    if (cmdCount < 3)
+        cmd.push_back(0x00);
+    cmd.insert(cmd.end(), cmds.begin(), cmds.begin() + cmdCount);
+
+    const size_t paramSize = PAYLOAD_ALIGN(cmd.size(), 4);
+    param.assign(PAYLOAD_ALIGN(sizeof(ParamHeader) + paramSize, 8), 0);
+
+    auto *header = reinterpret_cast<ParamHeader *>(param.data());
+    header->module_instance_id = miid;
+    header->param_id = PARAM_ID_TFA_DSP_CMD;
+    header->param_size = paramSize;
+    header->error_code = 0;
+    memcpy(param.data() + sizeof(*header), cmd.data(), cmd.size());
+    return 0;
+}
