@@ -42,6 +42,7 @@
 #include <mutex>
 #include <iostream>
 #include <fstream>
+#include <inttypes.h>
 #include <sys/ioctl.h>
 #include "ResourceManager.h"
 #include "Session.h"
@@ -51,7 +52,9 @@
 #include "AudioHapticsInterface.h"
 #include "VoiceUIPlatformInfo.h"
 #include "PluginManager.h"
+#ifndef PAL_MEMLOG_UNSUPPORTED
 #include "mem_logger.h"
+#endif
 
 #ifndef SOUND_TRIGGER_FEATURES_DISABLED
 #include "STUtils.h"
@@ -2765,7 +2768,7 @@ bool ResourceManager::isStreamSupported(Stream *s, struct pal_device *devices, i
         }
 
         if (cur_sessions - 1 == max_sessions) {
-            PAL_DBG(LOG_TAG, "current sessions is %d, maximum sessions is %d", cur_sessions, max_sessions);
+            PAL_DBG(LOG_TAG, "current sessions is %zu, maximum sessions is %zu", cur_sessions, max_sessions);
             PAL_ERR(LOG_TAG, "no new session allowed for stream %d", attributes.type);
             goto exit;
         }
@@ -2838,7 +2841,7 @@ int ResourceManager::deregisterStream(Stream *s)
             if (it->second.empty())
                 activeStreamMap.erase(it);
         } else {
-            PAL_ERR(LOG_TAG, "Could not find stream to deregister", type);
+            PAL_ERR(LOG_TAG, "Could not find stream to deregister, type %d", type);
             ret = -ENOENT;
         }
     } else {
@@ -3729,7 +3732,7 @@ int ResourceManager::registerMixerEventCallback(const std::vector<int> &DevIds,
                     DevIds[i]);
                 mixerEventCallbackMap.erase(it);
             } else {
-                PAL_INFO(LOG_TAG, "PCM %d: Fresh Registration. Owner Cookie: 0x%llx", DevIds[i], cookie);
+                PAL_INFO(LOG_TAG, "PCM %d: Fresh Registration. Owner Cookie: 0x%" PRIx64, DevIds[i], cookie);
             }
             mixerEventCallbackMap.insert(std::make_pair(DevIds[i],
                 std::make_pair(callback, cookie)));
@@ -10867,7 +10870,7 @@ void ResourceManager::WbSpeechConfig(pal_device_id_t devId,
         dev->getDeviceAttributes(&curDevAttr);
         status = dev->setDeviceParameter(param_id, param_payload);
         if (status)
-            PAL_ERR(LOG_TAG, "set device param %d, status: ", param_id, status);
+            PAL_ERR(LOG_TAG, "set device param %d, status: %d", param_id, status);
         // check and force device switch if SCO is connected.
         if (!dev->isDeviceReady(devId))
             return;
@@ -11157,7 +11160,7 @@ int ResourceManager::setUltrasoundGain(pal_ultrasound_gain_t gain, Stream *s)
     } else {
         status = getActiveStream_l(activeStreams, NULL);
         if ((0 != status) || (activeStreams.size() == 0)) {
-            PAL_DBG(LOG_TAG, "No active stream available, status = %d, nStream = %d",
+            PAL_DBG(LOG_TAG, "No active stream available, status = %d, nStream = %zu",
                     status, activeStreams.size());
             return -ENOENT;
         }

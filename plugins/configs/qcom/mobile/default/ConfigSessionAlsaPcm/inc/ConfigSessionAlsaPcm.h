@@ -12,7 +12,7 @@ extern "C" int pcmPluginConfig(Stream* stream, plugin_config_name_t config,
 void handleSilenceDetectionCb(uint64_t hdl __unused,
                 uint32_t event_id, void *event_data, uint32_t event_size);
 int dump_silence_event_status(char *out_file, uint32_t channel_group, uint32_t status_ch_mask);
-int dump_registers(char *in_file_path, char *regdump_out_file);
+int dump_registers(const char *in_file_path, char *regdump_out_file);
 int dump_kernel_log(char *kmsg_out_file);
 int pcmSilenceDetectionConfig(uint8_t config, pal_device *dAttr,  void * pluginPayload);
 int32_t pcmPluginConfigSetConfigStart(Stream* s, void* pluginPayload);
