@@ -34,7 +34,6 @@
 
 #define LOG_TAG "PAL: libsession_config_utils"
 
-#include <log/log.h>
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -78,7 +77,6 @@
 #define RX_SWR_PROC_INTF   "/proc/rx_swr_ctrl/swr_mstr_ctrl_regdump"
 
 #define KMSG_FILE     "kernel_log"
-#define SILENCE_EVENT_INFO DUMP_OUT_PATH "silence_event_info"
 #define BOLERO_REGDUMP_OUT_FILE          "lpass_cdc_regdump"
 #define WCD939X_REGDUMP_OUT_FILE         "wcd939x_regdump"
 #define WCD9378_REGDUMP_OUT_FILE         "wcd9378_regdump"
@@ -848,6 +846,8 @@ uint32_t configureTranslationRxGain(Stream* s)
             case PAL_DEVICE_OUT_BLUETOOTH_A2DP:
                 gainTag = GAIN_BT;
                 break;
+            default:
+                break;
         }
     }
     PAL_DBG(LOG_TAG, "Exit tag: %d", gainTag);
@@ -1166,7 +1166,7 @@ close_kmsg_fd:
     return log_out_size;
 }
 
-int dump_registers(char *in_file_path, char *regdump_out_file)
+int dump_registers(const char *in_file_path, char *regdump_out_file)
 {
     char *reg_dump = NULL;
     int infile_fd = 0,  regdump_wr_fd = 0;
@@ -1207,7 +1207,7 @@ int dump_registers(char *in_file_path, char *regdump_out_file)
        read_out_size = -1;
        goto close_regdump_file;
     }
-    PAL_INFO(LOG_TAG, "Bolero Regmap Dump Size %ld and file %s", regdump_size, regdump_out_file);
+    PAL_INFO(LOG_TAG, "Bolero Regmap Dump Size %d and file %s", regdump_size, regdump_out_file);
 
 close_regdump_file:
     close(regdump_wr_fd);

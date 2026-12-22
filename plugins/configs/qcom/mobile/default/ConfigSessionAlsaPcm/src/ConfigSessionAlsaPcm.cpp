@@ -33,7 +33,6 @@
 
 #define LOG_TAG "PAL: libsession_pcm_config"
 
-#include <log/log.h>
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1185,7 +1184,7 @@ silence_det_setup_done:
                     status = 0;
                     goto exit;
                 }
-                if ((dAttr.id == PAL_DEVICE_OUT_BLUETOOTH_BLE)) {
+                if (dAttr.id == PAL_DEVICE_OUT_BLUETOOTH_BLE) {
                      PAL_DBG(LOG_TAG, "Enabling spatial audio module for BLE device in offload mode");
                      // Not checking status, as it can fail in SW spatial audio case
                      // where spatial algo module will not be present.
