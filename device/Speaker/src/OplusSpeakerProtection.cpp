@@ -42,6 +42,10 @@
 
 #define MONITOR_INTERVAL std::chrono::milliseconds(5000)
 
+#define TAG_OPLUS_SPEAKER_SOFT_VOL 0xC0000110
+#define SOFT_VOL_MUTE_SETTLE_US 3000
+#define GAIN_UNMUTE_SETTLE_US 5000
+
 #define VI_DEFAULT_CHANNELS 2
 #define VI_DEFAULT_SAMPLE_RATE 48000
 #define VI_DEFAULT_BIT_WIDTH 32
@@ -62,7 +66,9 @@ OplusSpeakerProtection::OplusSpeakerProtection(struct pal_device *device,
       mGainLevel(0),
       mVddThreshold(-1),
       mSpeakerInUse(false),
-      mMonitorExit(false)
+      mMonitorExit(false),
+      mSceneUpdatePending(false),
+      mSceneExit(false)
 {
     rm = Rm;
     memcpy(&mDeviceAttr, device, sizeof(struct pal_device));
@@ -80,6 +86,7 @@ OplusSpeakerProtection::OplusSpeakerProtection(struct pal_device *device,
     mViSndDevice = viInfo.sndDevName;
 
     mMonitorThread = std::thread(&OplusSpeakerProtection::monitorThread, this);
+    mSceneThread = std::thread(&OplusSpeakerProtection::sceneThread, this);
 }
 
 OplusSpeakerProtection::~OplusSpeakerProtection()
@@ -91,6 +98,14 @@ OplusSpeakerProtection::~OplusSpeakerProtection()
     mMonitorCv.notify_all();
     if (mMonitorThread.joinable())
         mMonitorThread.join();
+
+    {
+        std::lock_guard<std::mutex> lock(mSceneMutex);
+        mSceneExit = true;
+    }
+    mSceneCv.notify_all();
+    if (mSceneThread.joinable())
+        mSceneThread.join();
 }
 
 int OplusSpeakerProtection::getBatteryVoltage()
@@ -304,6 +319,203 @@ void OplusSpeakerProtection::monitorThread()
         mDeviceMutex.unlock();
 
         lock.lock();
+    }
+}
+
+void OplusSpeakerProtection::sceneThread()
+{
+    std::unique_lock<std::mutex> lock(mSceneMutex);
+
+    while (!mSceneExit) {
+        if (!mSceneUpdatePending) {
+            mSceneCv.wait(lock);
+            continue;
+        }
+
+        mSceneUpdatePending = false;
+        lock.unlock();
+        updateScene();
+        lock.lock();
+    }
+}
+
+void OplusSpeakerProtection::updateScene()
+{
+    OplusSpeakerConfig &cfg = OplusSpeakerConfig::get();
+    std::shared_ptr<Device> dev = Device::getInstance(&mDeviceAttr, rm);
+    std::vector<Stream *> activeStreams;
+    bool settled = false;
+
+    while (true) {
+        rm->lockActiveStream();
+        const bool update = !rm->getActiveStream_l(activeStreams, dev) &&
+                            !activeStreams.empty() && cfg.needSceneUpdate();
+        rm->unlockActiveStream();
+        if (!update)
+            return;
+        if (settled || !cfg.waitSceneSettle())
+            break;
+        settled = true;
+    }
+
+    if (cfg.dynamicSceneUpdate) {
+        PAL_INFO(LOG_TAG, "Updating the scene of the running speaker");
+        applyScene();
+    } else {
+        struct pal_device dattr = {};
+
+        PAL_INFO(LOG_TAG, "Switching the speaker streams to update the scene");
+        dev->getDeviceAttributes(&dattr);
+        rm->forceDeviceSwitch(dev, &dattr);
+        switchVoipMic();
+    }
+}
+
+// Like stock, restart the microphone of a VoIP stream using the speaker as echo reference.
+void OplusSpeakerProtection::switchVoipMic()
+{
+    for (pal_device_id_t id : {PAL_DEVICE_IN_HANDSET_MIC, PAL_DEVICE_IN_SPEAKER_MIC}) {
+        std::vector<Stream *> activeStreams;
+        struct pal_device dattr = {};
+        bool useSpeakerEcRef = false;
+
+        dattr.id = id;
+        std::shared_ptr<Device> mic = Device::getInstance(&dattr, rm);
+        if (!mic)
+            continue;
+
+        rm->lockActiveStream();
+        rm->getActiveStream_l(activeStreams, mic);
+        for (Stream *stream : activeStreams) {
+            pal_stream_type_t type;
+
+            if (stream->getStreamType(&type) || type != PAL_STREAM_VOIP_TX)
+                continue;
+            std::shared_ptr<Device> rxDev = rm->getActiveEchoReferenceRxDevices(stream);
+            if (rxDev && rxDev->getSndDeviceId() == PAL_DEVICE_OUT_SPEAKER) {
+                useSpeakerEcRef = true;
+                break;
+            }
+        }
+        if (useSpeakerEcRef)
+            mic->getDeviceAttributes(&dattr);
+        rm->unlockActiveStream();
+
+        if (useSpeakerEcRef) {
+            PAL_INFO(LOG_TAG, "Switching the VoIP microphone %d", id);
+            rm->forceDeviceSwitch(mic, &dattr);
+            return;
+        }
+    }
+}
+
+void OplusSpeakerProtection::applyScene()
+{
+    OplusSpeakerConfig &cfg = OplusSpeakerConfig::get();
+    std::shared_ptr<Device> dev = Device::getInstance(&mDeviceAttr, rm);
+    std::vector<Stream *> activeStreams;
+    Session *session = nullptr;
+    int muteMs = 0;
+
+    rm->lockActiveStream();
+    if (rm->getActiveStream_l(activeStreams, dev) || activeStreams.empty()) {
+        rm->unlockActiveStream();
+        return;
+    }
+
+    Stream *stream = activeStreams.back();
+    for (Stream *s : activeStreams) {
+        if (s->isActive()) {
+            stream = s;
+            break;
+        }
+    }
+
+    stream->lockStreamMutex();
+    stream->getAssociatedSession(&session);
+    auto *arSession = dynamic_cast<SessionAR *>(session);
+    if (arSession) {
+        if (stream->isActive()) {
+            std::lock_guard<std::mutex> lock(mDeviceMutex);
+            if (mAmp)
+                muteMs = mAmp->sceneUpdateMuteMs();
+        }
+        if (muteMs)
+            setMute(arSession, true);
+
+        cfg.beginSceneUpdate();
+        int ret = arSession->setConfig(stream, CALIBRATION, SPKR_PROT_ENABLE);
+        cfg.endSceneUpdate(ret == 0);
+        if (ret)
+            PAL_ERR(LOG_TAG, "Failed to set the speaker scene, status %d", ret);
+
+        if (muteMs) {
+            usleep(muteMs * 1000);
+            setMute(arSession, false);
+        }
+    } else {
+        PAL_ERR(LOG_TAG, "Failed to get the session");
+    }
+    stream->unlockStreamMutex();
+    rm->unlockActiveStream();
+}
+
+int OplusSpeakerProtection::setMuteTag(SessionAR *session, const std::string &backEndName,
+                                       bool mute)
+{
+    std::vector<std::pair<int, int>> tkv;
+    std::vector<int> pcmIds;
+    struct mixer_ctl *ctl;
+
+    if (session->getFrontEndIds(pcmIds, RX_HOSTLESS) || pcmIds.empty())
+        return -EINVAL;
+
+    const char *pcmName = rm->getDeviceNameFromID(pcmIds.at(0));
+    if (!pcmName)
+        return -EINVAL;
+
+    std::string ctlName = std::string(pcmName) + " control";
+    ctl = mixer_get_ctl_by_name(mVirtMixer, ctlName.c_str());
+    if (!ctl)
+        return -ENOENT;
+    mixer_ctl_set_enum_by_string(ctl, backEndName.c_str());
+
+    tkv.push_back(std::make_pair(MUTE, mute ? 1 : 0));
+    std::vector<uint8_t> buf(sizeof(struct agm_tag_config) +
+                             tkv.size() * sizeof(struct agm_key_value));
+    auto *tagConfig = reinterpret_cast<struct agm_tag_config *>(buf.data());
+    int ret = SessionAlsaUtils::getTagMetadata(TAG_OPLUS_SPEAKER_SOFT_VOL, tkv, tagConfig);
+    if (ret)
+        return ret;
+
+    ctlName = std::string(pcmName) + " setParamTag";
+    ctl = mixer_get_ctl_by_name(mVirtMixer, ctlName.c_str());
+    if (!ctl)
+        return -ENOENT;
+    return mixer_ctl_set_array(ctl, tagConfig, buf.size());
+}
+
+void OplusSpeakerProtection::setMute(SessionAR *session, bool mute)
+{
+    std::string backEndName;
+    uint32_t miid = 0;
+
+    rm->getBackendName(mDeviceAttr.id, backEndName);
+    if (!session->getMIID(backEndName.c_str(), TAG_OPLUS_SPEAKER_SOFT_VOL, &miid)) {
+        int ret = setMuteTag(session, backEndName, mute);
+        if (ret)
+            PAL_ERR(LOG_TAG, "Failed to set mute %d, status %d", mute, ret);
+        if (mute)
+            usleep(SOFT_VOL_MUTE_SETTLE_US);
+        return;
+    }
+
+    std::vector<uint8_t> param;
+    std::lock_guard<std::mutex> lock(mDeviceMutex);
+    if (mAmp && mRxMiid && !mAmp->buildMuteParam(mRxMiid, mute, param)) {
+        sendLiveParam(param);
+        if (!mute)
+            usleep(GAIN_UNMUTE_SETTLE_US);
     }
 }
 
@@ -622,4 +834,18 @@ int32_t OplusSpeakerProtection::stop()
     }
     mMonitorCv.notify_all();
     return ret;
+}
+
+int32_t OplusSpeakerProtection::setParameter(uint32_t param_id, void *param)
+{
+    (void)param;
+
+    if (param_id == PAL_PARAM_ID_OPLUS_AUDIO_MODE || param_id == PAL_PARAM_ID_OPLUS_VOICE_RX) {
+        {
+            std::lock_guard<std::mutex> lock(mSceneMutex);
+            mSceneUpdatePending = true;
+        }
+        mSceneCv.notify_all();
+    }
+    return 0;
 }

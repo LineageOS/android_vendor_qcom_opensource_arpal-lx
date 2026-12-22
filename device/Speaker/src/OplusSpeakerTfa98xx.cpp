@@ -34,6 +34,7 @@
 #define TFA_READ_RETRY_US 50000
 
 #define PARAM_ID_TFA_DSP_CMD 0x1800b921
+#define TFA_GAIN_MUTE 0xff
 
 #define PAYLOAD_ALIGN(num, to) (((num) + ((to) - 1)) & ~((to) - 1))
 
@@ -331,13 +332,25 @@ int OplusSpeakerTfa98xx::buildCalibrationParam(uint32_t miid, std::vector<uint8_
 
 int OplusSpeakerTfa98xx::buildGainParam(uint32_t miid, std::vector<uint8_t> &param)
 {
-    if (!mGainEnabled || !mDspInstanceCount)
+    if (!mGainEnabled)
+        return -ENODATA;
+    return buildGainParam(miid, mGain, param);
+}
+
+int OplusSpeakerTfa98xx::buildMuteParam(uint32_t miid, bool mute, std::vector<uint8_t> &param)
+{
+    return buildGainParam(miid, mute ? TFA_GAIN_MUTE : mGain, param);
+}
+
+int OplusSpeakerTfa98xx::buildGainParam(uint32_t miid, uint8_t gain, std::vector<uint8_t> &param)
+{
+    if (!mDspInstanceCount)
         return -ENODATA;
 
     param.clear();
     for (uint32_t i = 0; i < mDspInstanceCount; i++) {
         const uint8_t dev = i << 4;
-        const uint8_t cmd[] = {dev, 0x81, 0x04, 0x00, 0x00, mGain, 0x00, 0x00, mGain};
+        const uint8_t cmd[] = {dev, 0x81, 0x04, 0x00, 0x00, gain, 0x00, 0x00, gain};
         const size_t paramSize = PAYLOAD_ALIGN(sizeof(cmd), 4);
         const size_t offset = param.size();
 
