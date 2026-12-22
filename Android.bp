@@ -125,6 +125,7 @@ cc_library_shared {
             "device/src/OplusSpeakerProtection.cpp",
             "device/src/OplusSpeakerSia.cpp",
             "device/src/OplusSpeakerTfa98xx.cpp",
+            "device/src/SpeakerViFeedback.cpp",
         ],
         default: [],
     }),

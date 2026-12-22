@@ -7,17 +7,16 @@
 #define OPLUS_SPEAKER_PROTECTION_H
 
 #include "Device.h"
+#include "SpeakerViFeedback.h"
 
 #include <condition_variable>
 #include <map>
 #include <memory>
 #include <mutex>
-#include <string>
 #include <thread>
 #include <vector>
 
 struct mixer;
-struct pcm;
 struct str_parms;
 class Stream;
 
@@ -113,8 +112,6 @@ private:
     void monitorThread();
     void updateRxConfig();
     void sendRxInfoToDriver();
-    int openViPath();
-    void closeViPath();
 
     static int sSpeakerId;
     static bool sSpeakerIdSet;
@@ -127,12 +124,9 @@ private:
     std::unique_ptr<OplusSpeakerAmp> mAmp;
     bool mCalibrated;
     struct pal_device mDeviceAttr;
-    uint32_t mViChannels;
-    uint32_t mViSampleRate;
-    uint32_t mViBitWidth;
     struct mixer *mVirtMixer;
     struct mixer *mHwMixer;
-    struct pcm *mTxPcm;
+    SpeakerViFeedback mViFeedback;
     uint32_t mRxMiid;
     int mPcmIdCtrlVal;
     int mActivePcmId;
@@ -144,9 +138,6 @@ private:
     std::mutex mMonitorMutex;
     std::condition_variable mMonitorCv;
     std::thread mMonitorThread;
-    std::vector<int> mPcmDevIdTx;
-    std::string mViBackEndName;
-    std::string mViSndDevice;
 };
 
 #endif
