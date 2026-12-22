@@ -115,7 +115,10 @@ cc_library_shared {
         "true": ["utils/src/MemLogBuilder.cpp"],
         default: [],
     }) + select(soong_config_variable("qtiaudio", "pal_oplus_speaker_protection"), {
-        true: ["utils/src/OplusSpeakerConfig.cpp"],
+        true: [
+            "utils/src/OplusRecordListener.cpp",
+            "utils/src/OplusSpeakerConfig.cpp",
+        ],
         default: [],
     }),
 
@@ -152,6 +155,11 @@ cc_library_shared {
 
     whole_static_libs: ["libplugin_manager"],
 
+    static_libs: select(soong_config_variable("qtiaudio", "pal_oplus_speaker_protection"), {
+        true: ["//hardware/oplus:vendor.oplus.hardware.charger-V1-ndk"],
+        default: [],
+    }),
+
     shared_libs: [
         "libagmclient",
         "libar-gsl",
@@ -169,6 +177,9 @@ cc_library_shared {
         default: [],
     }) + select(soong_config_variable("ANDROID", "target_board_platform"), {
         "canoe": ["libPeripheralStateUtils"],
+        default: [],
+    }) + select(soong_config_variable("qtiaudio", "pal_oplus_speaker_protection"), {
+        true: ["libbinder_ndk"],
         default: [],
     }),
 }

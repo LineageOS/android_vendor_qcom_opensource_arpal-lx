@@ -41,6 +41,9 @@
 #include <agm/agm_api.h>
 #include <sound/asound.h>
 #include "PalAudioRoute.h"
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+#include "OplusRecordListener.h"
+#endif
 #ifdef FEATURE_IPQ_OPENWRT
 #include <sstream>
 #endif
@@ -379,6 +382,13 @@ int Device::prepare()
     return 0;
 }
 
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+static bool isBuiltInMic(pal_device_id_t id)
+{
+    return id == PAL_DEVICE_IN_HANDSET_MIC || id == PAL_DEVICE_IN_SPEAKER_MIC;
+}
+#endif
+
 int Device::start()
 {
     int status = 0;
@@ -443,6 +453,10 @@ int Device::start_l()
         }
     }
     deviceStartStopCount++;
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+    if (deviceStartStopCount == 1 && isBuiltInMic(deviceAttr.id))
+        OplusRecordListener::get().setRecording(true);
+#endif
 exit :
     PAL_DBG(LOG_TAG, "Exit, status %d", status);
     return status;
@@ -468,6 +482,10 @@ int Device::stop_l()
 
     if (deviceStartStopCount > 0) {
         --deviceStartStopCount;
+#ifdef PAL_OPLUS_SPEAKER_PROTECTION
+        if (deviceStartStopCount == 0 && isBuiltInMic(deviceAttr.id))
+            OplusRecordListener::get().setRecording(false);
+#endif
     }
 
     return 0;
