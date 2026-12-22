@@ -34,6 +34,9 @@
 #ifdef PAL_OPLUS_SPEAKER_PROTECTION
 #include "OplusSpeakerProtection.h"
 #endif
+#ifdef PAL_AWINIC_SPEAKER_PROTECTION
+#include "AwinicSpeakerProtection.h"
+#endif
 #include "Device.h"
 #include "kvh2xml.h"
 
@@ -52,6 +55,12 @@ std::shared_ptr<Device> Speaker::getInstance(struct pal_device *device,
         if (ResourceManager::isSpeakerProtectionEnabled) {
 #ifdef PAL_OPLUS_SPEAKER_PROTECTION
             std::shared_ptr<Device> sp(new OplusSpeakerProtection(device, Rm));
+#elif defined(PAL_AWINIC_SPEAKER_PROTECTION)
+            std::shared_ptr<Device> sp;
+            if (AwinicSpeakerProtection::hasSpeakerModes())
+                sp.reset(new AwinicSpeakerProtection(device, Rm));
+            else
+                sp.reset(new SpeakerProtection(device, Rm));
 #else
             std::shared_ptr<Device> sp(new SpeakerProtection(device, Rm));
 #endif
