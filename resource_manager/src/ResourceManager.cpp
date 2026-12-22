@@ -8442,9 +8442,23 @@ int ResourceManager::setParameter(uint32_t param_id, void *param_payload,
 #ifdef PAL_OPLUS_SPEAKER_PROTECTION
         case PAL_PARAM_ID_OPLUS_AUDIO_MODE:
         case PAL_PARAM_ID_OPLUS_VOICE_RX:
+        {
+            bool updateSpeaker = false;
+
             status = OplusSpeakerConfig::get().setParameter(param_id, param_payload,
-                                                            payload_size);
-            break;
+                                                            payload_size, updateSpeaker);
+            if (!status && updateSpeaker && IsSpeakerProtectionEnabled()) {
+                struct pal_device dattr = {};
+                dattr.id = PAL_DEVICE_OUT_SPEAKER;
+
+                mResourceManagerMutex.unlock();
+                std::shared_ptr<Device> dev = Device::getInstance(&dattr, rm);
+                if (dev)
+                    dev->setParameter(param_id, nullptr);
+                mResourceManagerMutex.lock();
+            }
+        }
+        break;
 #endif
         case PAL_PARAM_ID_WNR_MODE:
         {

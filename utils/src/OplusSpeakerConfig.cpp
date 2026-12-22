@@ -8,10 +8,12 @@
 #include "OplusSpeakerConfig.h"
 
 #include <cerrno>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <sstream>
 #include <string>
+#include <thread>
 
 #include <cutils/str_parms.h>
 
@@ -22,6 +24,7 @@
 #define KEY_SPEAKER_VOIP_CKV "speaker_voip_ckv"
 #define KEY_SPEAKER_RINGTONE_CKV "speaker_ringtone_ckv"
 #define KEY_SPEAKER_CKV_EXTN "speaker_ckv_extn"
+#define KEY_SPEAKER_DYN_UPD_CKV "speaker_dyn_upd_ckv"
 #define KEY_LOW_BATTERY_GAIN "lowbattery_speaker_profile_support"
 #define KEY_SIPA_ALGO_VERSION "sipa_algo_version"
 #define KEY_SIPA_CAL_CH_NUMBER "sipa_cal_ch_number"
@@ -40,9 +43,15 @@
 #define SPEAKER_SCENE_VOIP 5
 
 #define AUDIO_MODE_UNKNOWN -1
+#define AUDIO_MODE_NORMAL 0
 #define AUDIO_MODE_RINGTONE 1
 #define AUDIO_MODE_IN_CALL 2
 #define AUDIO_MODE_IN_COMMUNICATION 3
+
+#define CALL_END_SETTLE_TIME std::chrono::milliseconds(40)
+#define RINGTONE_SETTLE_TIME std::chrono::milliseconds(150)
+#define VOIP_MODE_WAIT_TIME std::chrono::milliseconds(250)
+#define VOIP_MODE_SETTLE_TIME std::chrono::milliseconds(50)
 
 static bool isEnabled(const char *value)
 {
@@ -91,6 +100,11 @@ void OplusSpeakerConfig::setConfigParams(struct str_parms *parms, char *value, i
         if (extn & SPEAKER_CKV_EXTN_VOIP)
             voipCkvSupport = true;
         str_parms_del(parms, KEY_SPEAKER_CKV_EXTN);
+    }
+
+    if (str_parms_get_str(parms, KEY_SPEAKER_DYN_UPD_CKV, value, len) >= 0) {
+        dynamicSceneUpdate = isEnabled(value);
+        str_parms_del(parms, KEY_SPEAKER_DYN_UPD_CKV);
     }
 
     if (str_parms_get_str(parms, KEY_LOW_BATTERY_GAIN, value, len) >= 0) {
@@ -168,21 +182,23 @@ void OplusSpeakerConfig::addVddGain(const char **attr)
     vddGains[threshold] = gain;
 }
 
-int OplusSpeakerConfig::setParameter(uint32_t paramId, void *payload, size_t size)
+int OplusSpeakerConfig::setParameter(uint32_t paramId, void *payload, size_t size,
+                                     bool &updateSpeaker)
 {
     switch (paramId) {
         case PAL_PARAM_ID_OPLUS_AUDIO_MODE: {
             if (!payload || size != sizeof(pal_param_oplus_audio_mode_t))
                 return -EINVAL;
-            mAudioMode = static_cast<pal_param_oplus_audio_mode_t *>(payload)->mode;
-            PAL_INFO(LOG_TAG, "Audio mode %d", mAudioMode.load());
+            updateSpeaker =
+                    setAudioMode(static_cast<pal_param_oplus_audio_mode_t *>(payload)->mode) &&
+                    needSceneUpdate();
             return 0;
         }
         case PAL_PARAM_ID_OPLUS_VOICE_RX: {
             if (!payload || size != sizeof(pal_param_oplus_voice_rx_t))
                 return -EINVAL;
             auto *voiceRx = static_cast<pal_param_oplus_voice_rx_t *>(payload);
-            setVoiceRx(voiceRx->effect, voiceRx->enable);
+            updateSpeaker = setVoiceRx(voiceRx->effect, voiceRx->enable) && needSceneUpdate();
             return 0;
         }
         default:
@@ -190,21 +206,51 @@ int OplusSpeakerConfig::setParameter(uint32_t paramId, void *payload, size_t siz
     }
 }
 
-void OplusSpeakerConfig::setVoiceRx(pal_audio_effect_t effect, bool enable)
+static bool isCallScene(int scene)
 {
+    return scene == SPEAKER_SCENE_VOICE || scene == SPEAKER_SCENE_VOIP;
+}
+
+bool OplusSpeakerConfig::setAudioMode(int mode)
+{
+    int prev;
+    {
+        std::lock_guard<std::mutex> lock(mModeMutex);
+        prev = mAudioMode.exchange(mode);
+        mPrevAudioMode = prev;
+    }
+    PAL_INFO(LOG_TAG, "Audio mode %d -> %d", prev, mode);
+
+    if (mode == AUDIO_MODE_IN_COMMUNICATION && prev == AUDIO_MODE_NORMAL)
+        mModeCv.notify_all();
+
+    if (mode != AUDIO_MODE_NORMAL)
+        return false;
+
+    const int scene = mSpeakerScene;
+    return prev == AUDIO_MODE_IN_CALL ||
+           (prev == AUDIO_MODE_IN_COMMUNICATION && isCallScene(scene) && !mVoiceRx) ||
+           (prev == AUDIO_MODE_RINGTONE && scene == SPEAKER_SCENE_RINGTONE);
+}
+
+bool OplusSpeakerConfig::setVoiceRx(pal_audio_effect_t effect, bool enable)
+{
+    bool changed = false;
+
     switch (effect) {
         case PAL_AUDIO_EFFECT_EC:
         case PAL_AUDIO_EFFECT_ECNS:
-            mVoiceRx = enable;
+            changed = mVoiceRx.exchange(enable) != enable;
             break;
         case PAL_AUDIO_EFFECT_NS:
             if (enable)
-                mVoiceRx = false;
+                changed = mVoiceRx.exchange(false);
             break;
         default:
             break;
     }
     PAL_INFO(LOG_TAG, "Effect %d enable %d, voice rx %d", effect, enable, mVoiceRx.load());
+    return changed;
 }
 
 void OplusSpeakerConfig::updateStreamCount(pal_stream_type_t type, pal_stream_direction_t dir,
@@ -220,14 +266,12 @@ void OplusSpeakerConfig::updateStreamCount(pal_stream_type_t type, pal_stream_di
 
 void OplusSpeakerConfig::setSpeakerInUse(bool inUse)
 {
+    std::lock_guard<std::mutex> lock(mSceneLock);
+    if (mSpeakerInUse != inUse)
+        mSceneOverridden = false;
     mSpeakerInUse = inUse;
     if (!inUse)
         mSpeakerScene = SPEAKER_SCENE_NONE;
-}
-
-static bool isCallScene(int scene)
-{
-    return scene == SPEAKER_SCENE_VOICE || scene == SPEAKER_SCENE_VOIP;
 }
 
 int OplusSpeakerConfig::getSpeakerScene() const
@@ -265,13 +309,21 @@ int OplusSpeakerConfig::getSpeakerScene() const
 
 int OplusSpeakerConfig::selectSpeakerScene()
 {
+    std::lock_guard<std::mutex> lock(mSceneLock);
     const int scene = getSpeakerScene();
 
-    if (!mSpeakerInUse)
+    if (!mSpeakerInUse) {
         mSpeakerScene = scene;
-    else if (scene != mSpeakerScene)
+    } else if (mSceneUpdating) {
+        if (!mSceneOverridden) {
+            mOverriddenScene = mSpeakerScene;
+            mSceneOverridden = true;
+        }
+        mSpeakerScene = scene;
+    } else if (scene != mSpeakerScene) {
         PAL_INFO(LOG_TAG, "Speaker is started, scene %d won't replace %d", scene,
                  mSpeakerScene.load());
+    }
     return scene;
 }
 
@@ -279,4 +331,46 @@ bool OplusSpeakerConfig::needSceneUpdate() const
 {
     const int current = mSpeakerScene;
     return mSpeakerInUse && current != SPEAKER_SCENE_NONE && getSpeakerScene() != current;
+}
+
+bool OplusSpeakerConfig::waitSceneSettle()
+{
+    std::unique_lock<std::mutex> lock(mModeMutex);
+    const int mode = mAudioMode;
+    const int prev = mPrevAudioMode;
+    std::chrono::milliseconds delay;
+
+    if (mode == AUDIO_MODE_NORMAL && prev == AUDIO_MODE_IN_CALL) {
+        delay = CALL_END_SETTLE_TIME;
+    } else if ((mode == AUDIO_MODE_NORMAL && prev == AUDIO_MODE_RINGTONE) ||
+               (mode == AUDIO_MODE_RINGTONE && prev == AUDIO_MODE_NORMAL)) {
+        delay = RINGTONE_SETTLE_TIME;
+    } else if (mode == AUDIO_MODE_NORMAL && !isCallScene(mSpeakerScene) && mVoiceRx) {
+        if (!mModeCv.wait_for(lock, VOIP_MODE_WAIT_TIME,
+                              [this] { return mAudioMode == AUDIO_MODE_IN_COMMUNICATION; }))
+            return true;
+        delay = VOIP_MODE_SETTLE_TIME;
+    } else {
+        return false;
+    }
+
+    lock.unlock();
+    std::this_thread::sleep_for(delay);
+    return true;
+}
+
+void OplusSpeakerConfig::beginSceneUpdate()
+{
+    std::lock_guard<std::mutex> lock(mSceneLock);
+    mSceneUpdating = true;
+    mSceneOverridden = false;
+}
+
+void OplusSpeakerConfig::endSceneUpdate(bool applied)
+{
+    std::lock_guard<std::mutex> lock(mSceneLock);
+    mSceneUpdating = false;
+    if (!applied && mSceneOverridden)
+        mSpeakerScene = mOverriddenScene;
+    mSceneOverridden = false;
 }
