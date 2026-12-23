@@ -529,6 +529,10 @@ int SessionAlsaUtils::open(Stream * streamHandle, std::shared_ptr<ResourceManage
             PAL_ERR(LOG_TAG, "populateDevicePP Ckv failed %d", status);
             status = 0; /**< ignore device PP CKV failures */
         }
+        beDevObj = getDeviceObj(be->first, associatedDevices);
+        if (sAttr.direction != PAL_AUDIO_INPUT_OUTPUT && beDevObj &&
+            !beDevObj->getDeviceAttributes(&dAttr))
+            devicePPCKV.push_back(std::make_pair(SAMPLINGRATE, dAttr.config.sample_rate));
         CalibrationKeys::populate(streamHandle, be->first, devicePPCKV);
 
         status = builder->populateStreamDeviceKV(streamHandle, be->first, streamDeviceKV);
@@ -2710,6 +2714,8 @@ int SessionAlsaUtils::setupSessionDevice(Stream* streamHandle, pal_stream_type_t
         PAL_ERR(LOG_TAG, "populateDevicePP Ckv failed %d", status);
         status = 0; /**< ignore device PP CKV failures */
     }
+    if (sAttr.direction != PAL_AUDIO_INPUT_OUTPUT)
+        devicePPCKV.push_back(std::make_pair(SAMPLINGRATE, dAttr.config.sample_rate));
     CalibrationKeys::populate(streamHandle, aifBackEndsToConnect[0].first, devicePPCKV);
 
     if (streamDeviceKV.size() > 0 || devicePPCKV.size() > 0) {
