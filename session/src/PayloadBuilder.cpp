@@ -3454,6 +3454,9 @@ int PayloadBuilder::populateDevicePPCkv(Stream *s, std::vector <std::pair<int,in
         devInfo.isUSBUUIdBasedTuningEnabledFlag = 0;
         rm->getDeviceInfo(dAttr.id, sattr->type, dAttr.custom_config.custom_key, &devInfo);
 
+        if (sattr->direction != PAL_AUDIO_INPUT_OUTPUT)
+            keyVector.push_back(std::make_pair(SAMPLINGRATE, dAttr.config.sample_rate));
+
         switch (sattr->type) {
             case PAL_STREAM_VOICE_UI:
                 PAL_INFO(LOG_TAG,"channels %d, id %d\n",dAttr.config.ch_info.channels, dAttr.id);
