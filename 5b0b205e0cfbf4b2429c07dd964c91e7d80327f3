@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "85b11ec4_a9a008f0",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 29415
+      },
+      "writtenOn": "2026-12-23T01:10:18Z",
+      "side": 1,
+      "message": "The Fairphone 6 tags its VoIP tunings with a sample rate. Without this change the untagged defaults get selected, e.g. the handset mic has about 8 dB less gain than intended.",
+      "revId": "5b0b205e0cfbf4b2429c07dd964c91e7d80327f3",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
