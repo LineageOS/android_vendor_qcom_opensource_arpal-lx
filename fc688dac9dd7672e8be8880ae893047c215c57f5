@@ -16,6 +16,23 @@
       "message": "The awinic_speaker_mode bit is because it turns out this varies between OEMs, so should be configurable in resourcemanager.\n\nFairphone 6: 0xE8000000\n0 \u003d bypass\n1 \u003d music\n2 \u003d voice\n3 \u003d ringtone\n4 \u003d factory\n\nOnePlus 13: 0xEF000000\n0 \u003d normal\n1 \u003d receiver (factory test)\n2 \u003d MMI (factory test)\n3 \u003d voice\n4 \u003d ringtone\n5 \u003d VoIP\n\nNothing Phone (4a) Pro:",
       "revId": "fc688dac9dd7672e8be8880ae893047c215c57f5",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "964fd4bf_9578c260",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 3
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 29415
+      },
+      "writtenOn": "2026-12-23T01:22:56Z",
+      "side": 1,
+      "message": "Nothing Phone (4a) Pro: 0x00010000\n0 \u003d normal\n1 \u003d FTM (factory test)\n2 \u003d voice\n3 \u003d MMI (factory test)\n4 \u003d calibration",
+      "revId": "fc688dac9dd7672e8be8880ae893047c215c57f5",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }
