@@ -30,6 +30,7 @@
 #define _CHARGER_LISTENER_H_
 
 #include <sys/epoll.h>
+#include <functional>
 #ifdef ANDROID
 #include <bits/epoll_event.h>
 #else
