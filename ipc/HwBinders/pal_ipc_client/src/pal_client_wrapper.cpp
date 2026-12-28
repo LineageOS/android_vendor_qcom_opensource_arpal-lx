@@ -39,6 +39,7 @@
 #include <hidl/MQDescriptor.h>
 #include <hidl/Status.h>
 #include <log/log.h>
+#include <mutex>
 #include "PalApi.h"
 #include "inc/PalCallback.h"
 
