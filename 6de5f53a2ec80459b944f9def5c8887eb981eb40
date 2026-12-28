@@ -16,6 +16,24 @@
       "message": "trim these two extra spaces, looks off, dk what other commits have it",
       "revId": "6de5f53a2ec80459b944f9def5c8887eb981eb40",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "e2437da5_8842ecc7",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 2
+      },
+      "lineNbr": 19,
+      "author": {
+        "id": 10067
+      },
+      "writtenOn": "2026-12-28T08:23:46Z",
+      "side": 1,
+      "message": "doesn\u0027t show up locally, so just a gerrit thing.",
+      "parentUuid": "96c6c1ab_aa914c0a",
+      "revId": "6de5f53a2ec80459b944f9def5c8887eb981eb40",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }
