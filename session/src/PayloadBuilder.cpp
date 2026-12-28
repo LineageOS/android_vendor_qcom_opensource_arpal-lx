@@ -3020,6 +3020,7 @@ int PayloadBuilder::populateDevicePPCkv(Stream *s, std::vector <std::pair<int,in
     struct pal_device dAttr;
     std::shared_ptr<ResourceManager> rm = ResourceManager::getInstance();
     uint32_t sampleRateKv = 0;
+    std::pair<int, int> speakerMode;
 
     PAL_DBG(LOG_TAG,"Enter");
     sattr = new struct pal_stream_attributes;
@@ -3046,6 +3047,10 @@ int PayloadBuilder::populateDevicePPCkv(Stream *s, std::vector <std::pair<int,in
         if (0 != status) {
             PAL_ERR(LOG_TAG,"getAssociatedDevices Failed \n");
             goto exit;
+        }
+
+        if (rm->getSpeakerMode(dAttr.id, sattr->type, speakerMode)) {
+            keyVector.push_back(speakerMode);
         }
 
         switch (sattr->type) {

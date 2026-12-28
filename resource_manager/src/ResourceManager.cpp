@@ -527,6 +527,11 @@ std::map<std::pair<uint32_t, std::string>, std::string> ResourceManager::btCodec
 std::map<int, std::string> ResourceManager::spkrTempCtrlsMap;
 std::map<uint32_t, uint32_t> ResourceManager::btSlimClockSrcMap;
 std::map<pal_device_id_t, std::vector<std::string>> ResourceManager::deviceTempCtrlsMap;
+uint32_t ResourceManager::speakerModeKey = 0;
+std::vector<pal_device_id_t> ResourceManager::speakerModeDevices;
+std::map<uint32_t, uint32_t> ResourceManager::speakerModes;
+bool ResourceManager::isDefaultSpeakerModeSet = false;
+uint32_t ResourceManager::defaultSpeakerMode = 0;
 
 std::shared_ptr<group_dev_config_t> ResourceManager::activeGroupDevConfig = nullptr;
 std::shared_ptr<group_dev_config_t> ResourceManager::currentGroupDevConfig = nullptr;
@@ -10710,6 +10715,93 @@ done:
     return;
 }
 
+void ResourceManager::processSpeakerModes(const XML_Char **attr)
+{
+    char *saveptr = NULL;
+    char *token = NULL;
+
+    speakerModeKey = 0;
+    speakerModeDevices.clear();
+    speakerModes.clear();
+    isDefaultSpeakerModeSet = false;
+
+    for (int i = 0; attr[i]; i += 2) {
+        if (strcmp(attr[i], "key") == 0) {
+            speakerModeKey = strtoul(attr[i + 1], NULL, 0);
+        } else if (strcmp(attr[i], "devices") == 0) {
+            token = strtok_r((char *)attr[i + 1], "|", &saveptr);
+            while (token != NULL) {
+                if (deviceIdLUT.find(token) != deviceIdLUT.end()) {
+                    speakerModeDevices.push_back(deviceIdLUT.at(token));
+                } else {
+                    PAL_ERR(LOG_TAG, "Invalid speaker mode device %s", token);
+                }
+                token = strtok_r(NULL, "|", &saveptr);
+            }
+        }
+    }
+
+    if (speakerModeDevices.empty()) {
+        speakerModeDevices.push_back(PAL_DEVICE_OUT_SPEAKER);
+    }
+}
+
+void ResourceManager::processSpeakerMode(const XML_Char **attr)
+{
+    char *saveptr = NULL;
+    char *token = NULL;
+    char *streams = NULL;
+    uint32_t value = 0;
+
+    for (int i = 0; attr[i]; i += 2) {
+        if (strcmp(attr[i], "value") == 0) {
+            value = strtoul(attr[i + 1], NULL, 0);
+        } else if (strcmp(attr[i], "streams") == 0) {
+            streams = (char *)attr[i + 1];
+        }
+    }
+
+    if (!streams) {
+        defaultSpeakerMode = value;
+        isDefaultSpeakerModeSet = true;
+        return;
+    }
+
+    token = strtok_r(streams, "|", &saveptr);
+    while (token != NULL) {
+        if (usecaseIdLUT.find(token) != usecaseIdLUT.end()) {
+            speakerModes[usecaseIdLUT.at(token)] = value;
+        } else {
+            PAL_ERR(LOG_TAG, "Invalid speaker mode stream %s", token);
+        }
+        token = strtok_r(NULL, "|", &saveptr);
+    }
+}
+
+bool ResourceManager::getSpeakerMode(pal_device_id_t deviceId, pal_stream_type_t type,
+                                     std::pair<int, int> &ckv)
+{
+    std::map<uint32_t, uint32_t>::iterator iter;
+
+    if (std::find(speakerModeDevices.begin(), speakerModeDevices.end(), deviceId) ==
+            speakerModeDevices.end()) {
+        return false;
+    }
+
+    iter = speakerModes.find(type);
+    if (iter != speakerModes.end()) {
+        ckv = std::make_pair(speakerModeKey, iter->second);
+        return true;
+    }
+
+    if (isDefaultSpeakerModeSet) {
+        ckv = std::make_pair(speakerModeKey, defaultSpeakerMode);
+        return true;
+    }
+
+    return false;
+}
+
 std::string ResourceManager::getSpkrTempCtrl(int channel)
 {
     std::map<int, std::string>::iterator iter;
@@ -11570,6 +11662,12 @@ void ResourceManager::startTag(void *userdata, const XML_Char *tag_name,
         processConfigParams(attr);
     } else if (strcmp(tag_name, "codec") == 0) {
         processBTCodecInfo(attr, XML_GetSpecifiedAttributeCount(data->parser));
+        return;
+    } else if (strcmp(tag_name, "speaker_modes") == 0) {
+        processSpeakerModes(attr);
+        return;
+    } else if (strcmp(tag_name, "speaker_mode") == 0) {
+        processSpeakerMode(attr);
         return;
     } else if (strcmp(tag_name, "config_gapless") == 0) {
         setGaplessMode(attr);
