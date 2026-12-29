@@ -43,6 +43,7 @@
 #include <iostream>
 #include <fstream>
 #include <sys/ioctl.h>
+#include "CalibrationKeys.h"
 #include "ResourceManager.h"
 #include "Session.h"
 #include "Device.h"
@@ -13694,6 +13695,12 @@ void ResourceManager::startTag(void *userdata, const XML_Char *tag_name,
         return;
     } else if(strcmp(tag_name, "temp_ctrl") == 0) {
         processSpkrTempCtrls(attr);
+        return;
+    } else if (strcmp(tag_name, "calibration_key") == 0) {
+        CalibrationKeys::addKey((const char **)attr);
+        return;
+    } else if (strcmp(tag_name, "calibration_value") == 0) {
+        CalibrationKeys::addValue((const char **)attr);
         return;
     } else if (!strcmp(tag_name, "usb_vendor")) {
         if (attr[1])
