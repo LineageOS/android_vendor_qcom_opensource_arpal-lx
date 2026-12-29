@@ -30,6 +30,7 @@
 #define LOG_TAG "PAL: Speaker"
 #include "Speaker.h"
 #include "AdspSpeakerProtectionAwinic.h"
+#include "AdspSpeakerProtectionTfa.h"
 #include "ResourceManager.h"
 #include "SpeakerProtection.h"
 #include "Device.h"
@@ -49,6 +50,8 @@ static std::shared_ptr<Device> createSpeakerProtection(struct pal_device *device
 
     if (type == "awinic")
         return std::make_shared<AdspSpeakerProtectionAwinic>(device, Rm);
+    if (type == "tfa")
+        return std::make_shared<AdspSpeakerProtectionTfa>(device, Rm);
 
     if (!type.empty()) {
         PAL_ERR(LOG_TAG, "Unknown speaker protection type %s", type.c_str());
