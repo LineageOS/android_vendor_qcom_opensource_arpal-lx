@@ -38,6 +38,7 @@
 #include <sstream>
 #include <string>
 #include <set>
+#include "CalibrationKeys.h"
 #include "SessionAR.h"
 #include "ResourceManager.h"
 #include "PluginManager.h"
@@ -501,6 +502,7 @@ int SessionAlsaUtils::open(Stream * streamHandle, std::shared_ptr<ResourceManage
             PAL_ERR(LOG_TAG, "populateDevicePP Ckv failed %d", status);
             status = 0; /**< ignore device PP CKV failures */
         }
+        CalibrationKeys::populate(streamHandle, be->first, devicePPCKV);
 
         status = builder->populateStreamDeviceKV(streamHandle, be->first, streamDeviceKV);
         if (status) {
@@ -585,6 +587,7 @@ int SessionAlsaUtils::open(Stream * streamHandle, std::shared_ptr<ResourceManage
 
         deviceKV.clear();
         streamDeviceKV.clear();
+        devicePPCKV.clear();
         if (streamDeviceMetaData.buf)
             free(streamDeviceMetaData.buf);
         if (deviceMetaData.buf)
@@ -1473,6 +1476,7 @@ int SessionAlsaUtils::open(Stream * streamHandle, std::shared_ptr<ResourceManage
     std::vector <std::pair<int, int>> streamRxKV, streamTxKV;
     std::vector <std::pair<int, int>> streamRxCKV, streamTxCKV;
     std::vector <std::pair<int, int>> streamDeviceRxKV, streamDeviceTxKV;
+    std::vector <std::pair<int, int>> streamDeviceRxCKV, streamDeviceTxCKV;
     std::vector <std::pair<int, int>> deviceRxKV, deviceTxKV;
     std::vector <std::pair<int, int>> deviceCKV;
     // Using as empty key vector pairs
@@ -1595,6 +1599,8 @@ int SessionAlsaUtils::open(Stream * streamHandle, std::shared_ptr<ResourceManage
         PAL_VERBOSE(LOG_TAG, "get stream device KV for Rx/Tx failed %d", status);
         status = 0; /**< ignore stream device KV failures */
     }
+    CalibrationKeys::populate(streamHandle, rxBackEnds[0].first, streamDeviceRxCKV);
+    CalibrationKeys::populate(streamHandle, txBackEnds[0].first, streamDeviceTxCKV);
 
     // get audio mixer
     if ((streamRxKV.size() > 0) || (streamRxCKV.size() > 0)) {
@@ -1650,8 +1656,8 @@ int SessionAlsaUtils::open(Stream * streamHandle, std::shared_ptr<ResourceManage
             goto freeRxMetaData;
         }
     }
-    if (streamDeviceRxKV.size() > 0) {
-        SessionAlsaUtils::getAgmMetaData(streamDeviceRxKV, emptyKV,
+    if (streamDeviceRxKV.size() > 0 || streamDeviceRxCKV.size() > 0) {
+        SessionAlsaUtils::getAgmMetaData(streamDeviceRxKV, streamDeviceRxCKV,
                 (struct prop_data *)streamDevicePropId, streamDeviceRxMetaData);
         if (!streamDeviceRxMetaData.size) {
             PAL_ERR(LOG_TAG, "stream/device RX metadata is zero");
@@ -1679,8 +1685,8 @@ int SessionAlsaUtils::open(Stream * streamHandle, std::shared_ptr<ResourceManage
         }
     }
 
-    if (streamDeviceTxKV.size() > 0) {
-        SessionAlsaUtils::getAgmMetaData(streamDeviceTxKV, emptyKV,
+    if (streamDeviceTxKV.size() > 0 || streamDeviceTxCKV.size() > 0) {
+        SessionAlsaUtils::getAgmMetaData(streamDeviceTxKV, streamDeviceTxCKV,
                 (struct prop_data *)streamDevicePropId, streamDeviceTxMetaData);
         if (!streamDeviceTxMetaData.size) {
             PAL_ERR(LOG_TAG, "stream/device TX metadata is zero");
@@ -2590,6 +2596,7 @@ int SessionAlsaUtils::setupSessionDevice(Stream* streamHandle, pal_stream_type_t
         PAL_ERR(LOG_TAG, "populateDevicePP Ckv failed %d", status);
         status = 0; /**< ignore device PP CKV failures */
     }
+    CalibrationKeys::populate(streamHandle, aifBackEndsToConnect[0].first, devicePPCKV);
 
     if (streamDeviceKV.size() > 0 || devicePPCKV.size() > 0) {
         SessionAlsaUtils::getAgmMetaData(streamDeviceKV, devicePPCKV,
