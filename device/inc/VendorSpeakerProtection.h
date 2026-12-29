@@ -32,6 +32,8 @@ protected:
                                     bool required = true);
     static std::vector<int> readCalibrationValues(const std::string &name, bool required = true);
 
+    uint32_t mViChannels;
+
 private:
     int startViFeedback();
     void stopViFeedback();
@@ -40,7 +42,6 @@ private:
     uint32_t mMiid;
     std::vector<uint8_t> mParams;
 
-    uint32_t mViChannels;
     uint32_t mViBitWidth;
     struct pcm *mTxPcm;
     std::vector<int> mPcmDevIdTx;
