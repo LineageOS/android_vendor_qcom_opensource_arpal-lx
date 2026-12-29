@@ -35,6 +35,7 @@
 #include "ResourceManager.h"
 #include "SpeakerProtectionwsa88xx.h"
 #include "SpeakerProtection.h"
+#include "VendorSpeakerProtectionAwinic.h"
 #include "Device.h"
 #include "kvh2xml.h"
 
@@ -47,11 +48,28 @@ extern "C" void CreateSpeakerDevice(struct pal_device *device,
 
 std::shared_ptr<Device> Speaker::obj = nullptr;
 
+static std::shared_ptr<Device> createVendorSpeakerProtection(struct pal_device *device,
+                                                             std::shared_ptr<ResourceManager> Rm)
+{
+    const std::string &type = Rm->GetSpeakerProtectionType();
+
+    if (type == "awinic")
+        return std::make_shared<VendorSpeakerProtectionAwinic>(device, Rm);
+
+    if (!type.empty()) {
+        PAL_ERR(LOG_TAG, "Unknown speaker protection type %s", type.c_str());
+    }
+
+    return nullptr;
+}
+
 std::shared_ptr<Device> Speaker::getInstance(struct pal_device *device,
                                              std::shared_ptr<ResourceManager> Rm)
 {
     if (!obj) {
         std::lock_guard<std::mutex> lock(Device::mInstMutex);
+        if (!obj && ResourceManager::IsSpeakerProtectionEnabled())
+            obj = createVendorSpeakerProtection(device, Rm);
         if (!obj) {
             if (ResourceManager::IsSpeakerProtectionEnabled()) {
                 std::shared_ptr<Device> sp;
