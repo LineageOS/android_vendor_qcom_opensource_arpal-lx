@@ -22,11 +22,13 @@ public:
     int32_t start() override;
     int32_t stop() override;
     int close() override;
+    void onStreamStarted() override;
 
 protected:
     VendorSpeakerProtection(struct pal_device *device, std::shared_ptr<ResourceManager> Rm);
 
     virtual void addCalibration() = 0;
+    virtual void addRunningParams() {}
     void addParam(uint32_t paramId, const void *data, size_t size);
     static bool readCalibrationFile(const std::string &name, std::string &content);
     static std::vector<int> readCalibrationValues(const std::string &name);
