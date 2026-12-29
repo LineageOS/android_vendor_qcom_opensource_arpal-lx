@@ -58,6 +58,7 @@ cc_library_shared {
         "context_manager/src/ContextManager.cpp",
         "device/src/AdspSpeakerProtection.cpp",
         "device/src/AdspSpeakerProtectionAwinic.cpp",
+        "device/src/AdspSpeakerProtectionTfa.cpp",
         "device/src/Bluetooth.cpp",
         "device/src/Device.cpp",
         "device/src/DisplayPort.cpp",
