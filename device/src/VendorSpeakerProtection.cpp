@@ -345,3 +345,21 @@ int VendorSpeakerProtection::close()
 
     return ret;
 }
+
+void VendorSpeakerProtection::onStreamStarted()
+{
+    std::lock_guard<std::mutex> lock(mDeviceMutex);
+
+    if (!mMiid || mPcmDevIdTx.empty())
+        return;
+
+    mParams.clear();
+    addRunningParams();
+    if (mParams.empty())
+        return;
+
+    int ret = SessionAlsaUtils::setMixerParameter(virtualMixerHandle, mPcmDevIdTx.at(0),
+                                                  mParams.data(), mParams.size());
+    if (ret)
+        PAL_ERR(LOG_TAG, "Failed to set the running params, status %d", ret);
+}

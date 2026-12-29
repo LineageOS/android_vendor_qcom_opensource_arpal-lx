@@ -3568,6 +3568,9 @@ unlock:
         }
     }
     mResourceManagerMutex.unlock();
+
+    d->onStreamStarted();
+
 exit:
     PAL_DBG(LOG_TAG, "Exit. status: %d", status);
     return status;
