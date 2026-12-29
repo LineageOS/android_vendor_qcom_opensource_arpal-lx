@@ -137,6 +137,7 @@ public:
     virtual int32_t getDeviceParameter(uint32_t param_id, void **param);
     virtual int32_t getParameter(uint32_t param_id, void **param);
     virtual bool isDeviceReady() { return true;}
+    virtual void onStreamStarted() {}
     void setSndName (std::string snd_name) { UpdatedSndName = snd_name;}
     void clearSndName () { UpdatedSndName.clear();}
     virtual ~Device();
