@@ -3472,6 +3472,8 @@ int ResourceManager::registerDevice(std::shared_ptr<Device> d, Stream *s)
     }
     mResourceManagerMutex.unlock();
 
+    d->onStreamStarted();
+
     PAL_DBG(LOG_TAG, "Exit.");
     return 0;
 }
