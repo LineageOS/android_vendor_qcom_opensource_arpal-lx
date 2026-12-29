@@ -7,8 +7,10 @@
 
 #include "VendorSpeakerProtection.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <climits>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -92,6 +94,15 @@ std::vector<int> VendorSpeakerProtection::readCalibrationValues(const std::strin
     std::string content;
 
     readCalibrationFile(name, content, required);
+
+    std::vector<int> binaryValues(content.size() / sizeof(int));
+    memcpy(binaryValues.data(), content.data(), binaryValues.size() * sizeof(int));
+
+    const auto first = std::ranges::find_if(binaryValues, [](int value) { return value != 0; });
+    const bool isBinary = first != binaryValues.end() && *first > 0 && *first <= UINT16_MAX;
+    if (isBinary)
+        return binaryValues;
+
     std::vector<int> values(content.size() / CALIBRATION_FILE_FIELD_SIZE);
     for (size_t i = 0; i < values.size(); i++) {
         android::base::ParseInt(content.substr(i * CALIBRATION_FILE_FIELD_SIZE,
