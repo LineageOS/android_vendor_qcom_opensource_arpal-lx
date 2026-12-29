@@ -153,6 +153,7 @@ public:
                                 Stream* streamHandle);
     void removeStreamDeviceAttr(Stream* streamHandle);
     int getTopPriorityDeviceAttr(struct pal_device *deviceAttr, uint32_t *streamPrio);
+    std::vector<struct pal_stream_attributes> getActiveStreamAttributes();
 };
 
 

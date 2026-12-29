@@ -1006,3 +1006,17 @@ int Device::getTopPriorityDeviceAttr(struct pal_device *deviceAttr, uint32_t *st
     mDeviceMutex.unlock();
     return 0;
 }
+
+std::vector<struct pal_stream_attributes> Device::getActiveStreamAttributes()
+{
+    std::vector<struct pal_stream_attributes> streams;
+    std::lock_guard<std::mutex> lock(mDeviceMutex);
+
+    for (const auto &[priority, streamDevAttr] : mStreamDevAttr) {
+        struct pal_stream_attributes sAttr = {};
+        if (!streamDevAttr.first->getStreamAttributes(&sAttr))
+            streams.push_back(sAttr);
+    }
+
+    return streams;
+}
