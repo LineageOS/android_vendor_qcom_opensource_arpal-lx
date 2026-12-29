@@ -24,6 +24,7 @@ cc_library_shared {
         "src/SpeakerProtectionwsa885xI2s.cpp",
         "src/VendorSpeakerProtection.cpp",
         "src/VendorSpeakerProtectionAwinic.cpp",
+        "src/VendorSpeakerProtectionTfa.cpp",
     ],
 
     local_include_dirs: ["inc"],
