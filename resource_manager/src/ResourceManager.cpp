@@ -32,6 +32,7 @@
  */
 
 #define LOG_TAG "PAL: ResourceManager"
+#include "CalibrationKeys.h"
 #include "ResourceManager.h"
 #include "Session.h"
 #include "Device.h"
@@ -11579,6 +11580,14 @@ void ResourceManager::startTag(void *userdata, const XML_Char *tag_name,
         return;
     } else if(strcmp(tag_name, "device_temp_ctrl") == 0) {
         processDeviceTempCtrls(attr, XML_GetSpecifiedAttributeCount(data->parser));
+        return;
+    } else if (strcmp(tag_name, "calibration_key") == 0) {
+        CalibrationKeys::addKey((const char **)attr);
+        snd_reset_data_buf(data);
+        return;
+    } else if (strcmp(tag_name, "calibration_value") == 0) {
+        CalibrationKeys::addValue((const char **)attr);
+        snd_reset_data_buf(data);
         return;
     }
 
