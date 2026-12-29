@@ -180,6 +180,7 @@ public:
                                 Stream* streamHandle);
     void removeStreamDeviceAttr(Stream* streamHandle);
     int getTopPriorityDeviceAttr(struct pal_device *deviceAttr, uint32_t *streamPrio);
+    std::vector<struct pal_stream_attributes> getActiveStreamAttributes();
     static int32_t initHdrRoutine(const char *hdr_custom_key);
     virtual bool isPluginDevice(pal_device_id_t id) { return false; }
     virtual bool isDpDevice(pal_device_id_t id) { return false; }

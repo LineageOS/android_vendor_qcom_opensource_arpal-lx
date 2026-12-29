@@ -43,6 +43,7 @@
 #include <iostream>
 #include <fstream>
 #include <sys/ioctl.h>
+#include "CalibrationKeys.h"
 #include "ResourceManager.h"
 #include "Session.h"
 #include "Device.h"
@@ -6040,6 +6041,9 @@ bool ResourceManager::compareSharedBEStreamDevAttr(std::vector <std::tuple<Strea
         }
     }
 
+    if (newDevAttr->id == curDev->getSndDeviceId() && CalibrationKeys::needsUpdate(curDev))
+        switchStreams = true;
+
     PAL_INFO(LOG_TAG, "switchStreams is %d", switchStreams);
 
     return switchStreams;
@@ -10088,6 +10092,14 @@ void ResourceManager::startTag(void *userdata, const XML_Char *tag_name,
         return;
     } else if(strcmp(tag_name, "temp_ctrl") == 0) {
         processSpkrTempCtrls(attr);
+        return;
+    } else if (strcmp(tag_name, "calibration_key") == 0) {
+        CalibrationKeys::addKey((const char **)attr);
+        snd_reset_data_buf(data);
+        return;
+    } else if (strcmp(tag_name, "calibration_value") == 0) {
+        CalibrationKeys::addValue((const char **)attr);
+        snd_reset_data_buf(data);
         return;
     } else if (!strcmp(tag_name, "usb_vendor")) {
         if (attr[1])
