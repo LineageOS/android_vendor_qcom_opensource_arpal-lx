@@ -22,6 +22,8 @@ cc_library_shared {
         "src/SpeakerProtectionwsa884x.cpp",
         "src/SpeakerProtectionwsa885x.cpp",
         "src/SpeakerProtectionwsa885xI2s.cpp",
+        "src/VendorSpeakerProtection.cpp",
+        "src/VendorSpeakerProtectionAwinic.cpp",
     ],
 
     local_include_dirs: ["inc"],
@@ -39,6 +41,7 @@ cc_library_shared {
         "libarvui_intf_headers",
         "libaudiofeaturestats_headers",
         "liblisten_headers",
+        "libsession_agm_headers",
         "libsession_ar_headers",
         "libspf-headers",
     ] + select(soong_config_variable("qtiaudio", "feature_ar_memlogger"), {
@@ -49,6 +52,7 @@ cc_library_shared {
     shared_libs: [
         "libar-pal",
         "libaudioroute",
+        "libbase",
         "libcutils",
         "libexpat",
         "liblog",

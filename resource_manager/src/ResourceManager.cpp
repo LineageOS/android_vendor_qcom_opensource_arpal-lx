@@ -473,6 +473,7 @@ bool ResourceManager::isHapticsProtectionEnabled = false;
 bool ResourceManager::isChargeConcurrencyEnabled = false;
 bool ResourceManager::isSoundDoseEnabled = false;
 uint8_t ResourceManager::speakerProtectionVersion;
+std::string ResourceManager::speakerProtectionType;
 int ResourceManager::cpsMode = 0;
 int ResourceManager::wsaUsed = 0;
 bool ResourceManager::isVbatEnabled = false;
@@ -9646,6 +9647,8 @@ void ResourceManager::process_device_info(struct xml_userdata *data, const XML_C
         } else if (!strcmp(tag_name, "speaker_protection_enabled")) {
             if (atoi(data->data_buf))
                 isSpeakerProtectionEnabled = true;
+        } else if (!strcmp(tag_name, "speaker_protection_type")) {
+            speakerProtectionType = data->data_buf;
         } else if (!strcmp(tag_name, "handset_protection_enabled")) {
             if (atoi(data->data_buf))
                 isHandsetProtectionEnabled = true;
@@ -10992,6 +10995,10 @@ bool ResourceManager::IsHapticsProtectionEnabled() {
 
 uint8_t ResourceManager::GetSpeakerProtectionVersion() {
     return ResourceManager::speakerProtectionVersion;
+}
+
+const std::string &ResourceManager::GetSpeakerProtectionType() {
+    return ResourceManager::speakerProtectionType;
 }
 
 bool ResourceManager::IsChargeConcurrencyEnabled() {

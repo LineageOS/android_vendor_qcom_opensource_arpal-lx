@@ -531,6 +531,7 @@ private:
     static bool isHapticsProtectionEnabled;
     static bool isChargeConcurrencyEnabled;
     static uint8_t speakerProtectionVersion;
+    static std::string speakerProtectionType;
     static int wsaUsed;
     static int cpsMode;
     static bool isVbatEnabled;
@@ -1058,6 +1059,7 @@ public:
     static bool IsHandsetProtectionEnabled();
     static bool IsHapticsProtectionEnabled();
     uint8_t GetSpeakerProtectionVersion();
+    const std::string &GetSpeakerProtectionType();
     bool IsChargeConcurrencyEnabled();
     bool IsRasEnabled();
     bool IsRatDisabled();
