@@ -89,6 +89,14 @@ std::vector<int> VendorSpeakerProtection::readCalibrationValues(const std::strin
     std::string content;
 
     readCalibrationFile(name, content);
+
+    const bool isBinary = content.size() >= sizeof(int) && !content[sizeof(int) - 1];
+    if (isBinary) {
+        std::vector<int> values(content.size() / sizeof(int));
+        memcpy(values.data(), content.data(), values.size() * sizeof(int));
+        return values;
+    }
+
     std::vector<int> values(content.size() / CALIBRATION_FILE_FIELD_SIZE);
     for (size_t i = 0; i < values.size(); i++) {
         android::base::ParseInt(content.substr(i * CALIBRATION_FILE_FIELD_SIZE,
