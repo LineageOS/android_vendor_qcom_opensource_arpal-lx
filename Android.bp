@@ -79,6 +79,7 @@ cc_library_shared {
         "device/src/UltrasoundDevice.cpp",
         "device/src/VendorSpeakerProtection.cpp",
         "device/src/VendorSpeakerProtectionAwinic.cpp",
+        "device/src/VendorSpeakerProtectionTfa.cpp",
         "resource_manager/src/ResourceManager.cpp",
         "resource_manager/src/SndCardMonitor.cpp",
         "session/src/ACDEngine.cpp",
