@@ -569,6 +569,7 @@ public:
     bool is_multiple_sample_rate_combo_supported = true;
     /* Variable to store whether Speaker protection is enabled or not */
     static bool isSpeakerProtectionEnabled;
+    static std::string speakerProtectionType;
     static bool isHandsetProtectionEnabled;
     static bool isSpeakerHandsetProtectionSeparate;
     static bool isChargeConcurrencyEnabled;
