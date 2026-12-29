@@ -31,6 +31,7 @@
 #include "Speaker.h"
 #include "ResourceManager.h"
 #include "SpeakerProtection.h"
+#include "VendorSpeakerProtectionAwinic.h"
 #include "Device.h"
 #include "kvh2xml.h"
 
@@ -41,14 +42,27 @@ std::shared_ptr<Device> Speaker::getObject()
     return obj;
 }
 
+static std::shared_ptr<Device> createSpeakerProtection(struct pal_device *device,
+                                                       std::shared_ptr<ResourceManager> Rm)
+{
+    const std::string &type = ResourceManager::speakerProtectionType;
+
+    if (type == "awinic")
+        return std::make_shared<VendorSpeakerProtectionAwinic>(device, Rm);
+
+    if (!type.empty()) {
+        PAL_ERR(LOG_TAG, "Unknown speaker protection type %s", type.c_str());
+    }
+
+    return std::make_shared<SpeakerProtection>(device, Rm);
+}
 
 std::shared_ptr<Device> Speaker::getInstance(struct pal_device *device,
                                              std::shared_ptr<ResourceManager> Rm)
 {
     if (!obj) {
         if (ResourceManager::isSpeakerProtectionEnabled) {
-            std::shared_ptr<Device> sp(new SpeakerProtection(device, Rm));
-            obj = sp;
+            obj = createSpeakerProtection(device, Rm);
         }
         else {
             std::shared_ptr<Device> sp(new Speaker(device, Rm));
