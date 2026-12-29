@@ -141,6 +141,7 @@ public:
     virtual int32_t getDeviceParameter(uint32_t param_id, void **param);
     virtual int32_t getParameter(uint32_t param_id, void **param);
     virtual bool isDeviceReady(pal_device_id_t id) { return true;}
+    virtual void onStreamStarted() {}
     virtual bool isScoNbWbActive() { return false;}
     virtual int32_t checkAndUpdateSampleRate(uint32_t *sampleRate);
     virtual int32_t checkAndUpdateBitWidth(uint32_t *bitWidth);

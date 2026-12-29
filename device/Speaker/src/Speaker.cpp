@@ -36,6 +36,7 @@
 #include "SpeakerProtectionwsa88xx.h"
 #include "SpeakerProtection.h"
 #include "VendorSpeakerProtectionAwinic.h"
+#include "VendorSpeakerProtectionSia.h"
 #include "VendorSpeakerProtectionTfa.h"
 #include "Device.h"
 #include "kvh2xml.h"
@@ -56,6 +57,8 @@ static std::shared_ptr<Device> createVendorSpeakerProtection(struct pal_device *
 
     if (type == "awinic")
         return std::make_shared<VendorSpeakerProtectionAwinic>(device, Rm);
+    if (type == "sia")
+        return std::make_shared<VendorSpeakerProtectionSia>(device, Rm);
     if (type == "tfa")
         return std::make_shared<VendorSpeakerProtectionTfa>(device, Rm);
 
