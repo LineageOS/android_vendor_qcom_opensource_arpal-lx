@@ -62,6 +62,8 @@ protected:
     int deviceStartStopCount = 0;
     struct audio_route *audioRoute = NULL;   //getAudioRoute() from RM and store
     struct audio_mixer *audioMixer = NULL;   //getVirtualAudioMixer() from RM and store
+    struct mixer *virtualMixerHandle = NULL;   //getVirtualAudioMixer() from RM and store
+    struct mixer *hwMixerHandle = NULL;   //getHwAudioMixer() from RM and store
     char mSndDeviceName[DEVICE_NAME_MAX_SIZE] = {0};
     void *customPayload;
     size_t customPayloadSize;
@@ -80,7 +82,7 @@ public:
     virtual int deinit(pal_param_device_connection_t device_conn);
     virtual int getDefaultConfig(pal_param_device_capability_t capability);
     int open();
-    int close();
+    virtual int close();
     virtual int start();
     int start_l();
     virtual int stop();

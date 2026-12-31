@@ -248,6 +248,8 @@ std::shared_ptr<Device> Device::getObject(pal_device_id_t dev_id)
 Device::Device(struct pal_device *device, std::shared_ptr<ResourceManager> Rm)
 {
     rm = Rm;
+    rm->getHwAudioMixer(&hwMixerHandle);
+    rm->getVirtualAudioMixer(&virtualMixerHandle);
 
     memset(&deviceAttr, 0, sizeof(struct pal_device));
     ar_mem_cpy(&deviceAttr, sizeof(struct pal_device), device,
