@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <numeric>
 #include <vector>
 
 #include <tinyalsa/asoundlib.h>
@@ -66,6 +67,18 @@ static uint32_t toF0Q11(int hz)
     return hz << 11;
 }
 
+static std::vector<size_t> getAmpOrder(size_t count)
+{
+    // With six amplifiers, the first two are paired with the last two.
+    if (count == 6)
+        return {0, 4, 1, 5, 2, 3};
+
+    std::vector<size_t> order(count);
+    std::iota(order.begin(), order.end(), 0);
+
+    return order;
+}
+
 static std::vector<int> readMixerCtl(struct mixer *mixer, const char *name)
 {
     struct mixer_ctl *ctl = mixer_get_ctl_by_name(mixer, name);
@@ -113,8 +126,9 @@ bool VendorSpeakerProtectionTfa::addCalibration()
         r0.push_back(r0.back());
 
     const bool hasF0PerAmp = f0.size() * TFA_AMPS_PER_INSTANCE > r0.size();
-    auto getF0 = [&](size_t amp) {
-        const size_t index = hasF0PerAmp ? amp : amp / TFA_AMPS_PER_INSTANCE;
+    const std::vector<size_t> order = getAmpOrder(r0.size());
+    auto getF0 = [&](size_t i) {
+        const size_t index = hasF0PerAmp ? order[i] : i / TFA_AMPS_PER_INSTANCE;
         return index < f0.size() ? std::max(f0[index], 0) : 0;
     };
 
@@ -122,13 +136,15 @@ bool VendorSpeakerProtectionTfa::addCalibration()
         const uint32_t instance = i / TFA_AMPS_PER_INSTANCE << TFA_COMMAND_INSTANCE_SHIFT;
         const int firstF0 = getF0(i) ?: getF0(i + 1);
         const int secondF0 = getF0(i + 1) ?: firstF0;
+        const int firstR0 = r0[order[i]];
+        const int secondR0 = r0[order[i + 1]];
         std::vector<uint8_t> message;
 
-        PAL_INFO(LOG_TAG, "R0 %d mOhm and %d mOhm, F0 %d Hz and %d Hz", r0[i], r0[i + 1], firstF0,
+        PAL_INFO(LOG_TAG, "R0 %d mOhm and %d mOhm, F0 %d Hz and %d Hz", firstR0, secondR0, firstF0,
                  secondF0);
         appendValue(message, instance | TFA_COMMAND_MULTIPLE);
         appendCommand(message, instance | TFA_COMMAND_SET_R0,
-                      {toR0Q16(r0[i]), toR0Q16(r0[i + 1])});
+                      {toR0Q16(firstR0), toR0Q16(secondR0)});
         if (firstF0)
             appendCommand(message, instance | TFA_COMMAND_SET_F0,
                           {toF0Q11(firstF0), toF0Q11(secondF0)});
